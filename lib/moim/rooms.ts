@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { customAlphabet } from "nanoid";
 import { rooms } from "@/lib/db/schema";
 import type { Deps } from "./context";
+import { checkSession, listParticipants, type Participant } from "./participants";
 import {
   kstToday,
   validateCreateRoom,
@@ -29,6 +30,10 @@ export type CreateRoomResult =
 
 export type RoomView = {
   room: Room;
+  /** Every Participant of the room, in entry order. */
+  participants: Participant[];
+  /** The Participant this session belongs to, or `null` for a Viewer. */
+  me: Participant | null;
 };
 
 export async function createRoom(
@@ -44,10 +49,24 @@ export async function createRoom(
   return { ok: true, roomId: id };
 }
 
-/** Room view for a room ID, or `null` if no such room exists. */
+/** Whether a room with this ID exists. */
+export async function roomExists(deps: Deps, roomId: string): Promise<boolean> {
+  if (!ROOM_ID_PATTERN.test(roomId)) return false;
+  const [row] = await deps.db
+    .select({ id: rooms.id })
+    .from(rooms)
+    .where(eq(rooms.id, roomId));
+  return row !== undefined;
+}
+
+/**
+ * Room view for a room ID as seen with `sessionToken` (a Viewer without one),
+ * or `null` if no such room exists.
+ */
 export async function getRoomView(
   deps: Deps,
   roomId: string,
+  sessionToken?: string,
 ): Promise<RoomView | null> {
   if (!ROOM_ID_PATTERN.test(roomId)) return null;
   const [row] = await deps.db
@@ -61,5 +80,13 @@ export async function getRoomView(
     .from(rooms)
     .where(eq(rooms.id, roomId));
   if (!row) return null;
-  return { room: { ...row, candidateDates: [...row.candidateDates].sort() } };
+  const [participants, me] = await Promise.all([
+    listParticipants(deps, roomId),
+    checkSession(deps, roomId, sessionToken),
+  ]);
+  return {
+    room: { ...row, candidateDates: [...row.candidateDates].sort() },
+    participants,
+    me,
+  };
 }

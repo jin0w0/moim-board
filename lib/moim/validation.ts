@@ -97,3 +97,36 @@ export function validateCreateRoom(
     },
   };
 }
+
+export const NICKNAME_MAX = 12;
+export const PIN_LENGTH = 4;
+const PIN_PATTERN = /^[0-9]{4}$/;
+
+export type EntryInput = { nickname: string; pin: string };
+
+export type EntryField = "nickname" | "pin";
+
+/**
+ * Validates untrusted entry input. The nickname is trimmed (case is kept:
+ * "Minsu" and "minsu" are different Participants); the PIN must be exactly
+ * four ASCII digits.
+ */
+export function validateEntry(input: unknown): Validated<EntryInput, EntryField> {
+  const raw = (typeof input === "object" && input !== null ? input : {}) as Record<
+    string,
+    unknown
+  >;
+  const errors: FieldErrors<EntryField> = {};
+
+  const nickname = typeof raw.nickname === "string" ? raw.nickname.trim() : "";
+  const nicknameLength = [...nickname].length;
+  if (nicknameLength === 0) errors.nickname = "닉네임을 입력해 주세요.";
+  else if (nicknameLength > NICKNAME_MAX)
+    errors.nickname = `닉네임은 ${NICKNAME_MAX}자 이하로 입력해 주세요.`;
+
+  const pin = typeof raw.pin === "string" ? raw.pin : "";
+  if (!PIN_PATTERN.test(pin)) errors.pin = `PIN은 숫자 ${PIN_LENGTH}자리로 입력해 주세요.`;
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { nickname, pin } };
+}

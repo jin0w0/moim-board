@@ -7,15 +7,23 @@
  * (rooms.ts, participants.ts, ...), then expose it below.
  */
 import type { Deps } from "./context";
+import { checkSession, enter } from "./participants";
 import { createRoom, getRoomView } from "./rooms";
 
 export type { Clock, Deps } from "./context";
+export type { EntryResult, Participant } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";
 
 export function createMoimBoard(deps: Deps) {
   return {
     createRoom: (input: unknown) => createRoom(deps, input),
-    getRoomView: (roomId: string) => getRoomView(deps, roomId),
+    /** `sessionToken` omitted (or invalid) means the caller is a Viewer. */
+    getRoomView: (roomId: string, sessionToken?: string) =>
+      getRoomView(deps, roomId, sessionToken),
+    enter: (roomId: string, input: unknown) => enter(deps, roomId, input),
+    /** The Participant for this session in this room, or `null` (Viewer). */
+    checkSession: (roomId: string, sessionToken: string | undefined) =>
+      checkSession(deps, roomId, sessionToken),
   };
 }
 

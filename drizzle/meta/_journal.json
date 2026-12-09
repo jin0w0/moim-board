@@ -8,6 +8,13 @@
       "when": 1796778761823,
       "tag": "0000_create_rooms",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796779280934,
+      "tag": "0001_create_participants",
+      "breakpoints": true
     }
   ]
 }
