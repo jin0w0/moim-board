@@ -55,7 +55,7 @@ describe("createRoom", () => {
       ["missing", undefined],
     ])("rejects a title that is %s", async (_, title) => {
       const result = await t.board.createRoom({ ...valid, title });
-      expect(result).toEqual({ ok: false, errors: { title: expect.any(String) } });
+      expect(result).toEqual({ ok: false, status: "invalid", errors: { title: expect.any(String) } });
     });
 
     it("accepts 1 and 50 characters", async () => {
@@ -83,6 +83,7 @@ describe("createRoom", () => {
       const result = await t.board.createRoom({ ...valid, candidateDates });
       expect(result).toEqual({
         ok: false,
+        status: "invalid",
         errors: { candidateDates: expect.any(String) },
       });
     });
@@ -124,7 +125,7 @@ describe("createRoom", () => {
       ["not a number", "09:00", 1080],
     ])("rejects a range %s", async (_, startMinute, endMinute) => {
       const result = await t.board.createRoom({ ...valid, startMinute, endMinute });
-      expect(result).toEqual({ ok: false, errors: { timeRange: expect.any(String) } });
+      expect(result).toEqual({ ok: false, status: "invalid", errors: { timeRange: expect.any(String) } });
     });
 
     it("accepts the whole day 00:00~24:00", async () => {
@@ -146,6 +147,7 @@ describe("createRoom", () => {
     });
     expect(result).toEqual({
       ok: false,
+      status: "invalid",
       errors: {
         title: expect.any(String),
         candidateDates: expect.any(String),

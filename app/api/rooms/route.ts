@@ -1,14 +1,12 @@
 import { getMoimBoard } from "@/lib/server/board";
+import { failureResponse, readJsonBody } from "@/lib/server/http";
 
-// POST /api/rooms: create a room. 201 { roomId } or 400 { errors }.
+// POST /api/rooms: create a room. 201 { roomId }
+// | 400 { error: "invalid", errors } | 400 { error: "invalid_json" }.
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "invalid_json" }, { status: 400 });
-  }
-  const result = await getMoimBoard().createRoom(body);
-  if (!result.ok) return Response.json({ errors: result.errors }, { status: 400 });
+  const json = await readJsonBody(request);
+  if (!json.ok) return json.response;
+  const result = await getMoimBoard().createRoom(json.body);
+  if (!result.ok) return failureResponse(result);
   return Response.json({ roomId: result.roomId }, { status: 201 });
 }

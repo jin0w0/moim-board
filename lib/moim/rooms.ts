@@ -31,7 +31,7 @@ export type Room = {
 
 export type CreateRoomResult =
   | { ok: true; roomId: string }
-  | { ok: false; errors: FieldErrors<CreateRoomField> };
+  | { ok: false; status: "invalid"; errors: FieldErrors<CreateRoomField> };
 
 export type RoomView = {
   room: Room;
@@ -61,7 +61,7 @@ export async function createRoom(
 ): Promise<CreateRoomResult> {
   const now = deps.clock();
   const validated = validateCreateRoom(input, kstToday(now));
-  if (!validated.ok) return validated;
+  if (!validated.ok) return { ok: false, status: "invalid", errors: validated.errors };
 
   const id = newRoomId();
   await deps.db.insert(rooms).values({ id, ...validated.value, createdAt: now });

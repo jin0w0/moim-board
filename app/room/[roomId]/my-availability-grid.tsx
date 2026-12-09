@@ -106,10 +106,11 @@ export function MyAvailabilityGrid({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slots }),
       });
+      const data = response.ok ? null : await response.json().catch(() => ({}));
       if (response.ok) {
         setSaved(snapshot);
         router.refresh();
-      } else if (response.status === 403) {
+      } else if (data?.error === "viewer") {
         setMessage("입장한 참여자만 저장할 수 있습니다. 다시 입장해 주세요.");
       } else {
         setMessage("저장하지 못했습니다. 다시 시도해 주세요.");
