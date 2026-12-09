@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { Participant } from "@/lib/moim";
 import { formatKstTime } from "@/lib/moim/format";
+import { useConfirmDiscardUnsaved } from "./unsaved-changes";
 import {
   LOCK_MINUTES,
   MAX_FAILED_ATTEMPTS,
@@ -27,6 +28,8 @@ export function EntryPanel({ roomId, me }: { roomId: string; me: Participant | n
   const [errors, setErrors] = useState<FieldErrors<EntryField>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  const confirmDiscardUnsaved = useConfirmDiscardUnsaved();
 
   const endpoint = `/api/rooms/${roomId}/session`;
 
@@ -62,6 +65,7 @@ export function EntryPanel({ roomId, me }: { roomId: string; me: Participant | n
   }
 
   async function onLeave() {
+    if (!confirmDiscardUnsaved()) return;
     setPending(true);
     try {
       await fetch(endpoint, { method: "DELETE" });

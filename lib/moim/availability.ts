@@ -3,6 +3,7 @@ import { availabilities, participants } from "@/lib/db/schema";
 import type { Deps } from "./context";
 import { checkSession } from "./participants";
 import { findRoom } from "./rooms";
+import type { ParticipantSlot } from "./slot-availability";
 import { parseRoomSlots, type Slot } from "./slots";
 
 export type SaveAvailabilityResult =
@@ -48,11 +49,18 @@ export async function listAvailability(deps: Deps, participantId: string): Promi
     .orderBy(asc(availabilities.date), asc(availabilities.startMinute));
 }
 
-/** Every Participant's saved Slots in a room (one entry per Participant per Slot). */
-export async function listRoomAvailability(deps: Deps, roomId: string): Promise<Slot[]> {
+/** Every saved Slot of every Participant in the room. */
+export async function listRoomAvailability(
+  deps: Deps,
+  roomId: string,
+): Promise<ParticipantSlot[]> {
   return deps.db
-    .select({ date: availabilities.date, startMinute: availabilities.startMinute })
+    .select({
+      participantId: availabilities.participantId,
+      date: availabilities.date,
+      startMinute: availabilities.startMinute,
+    })
     .from(availabilities)
-    .innerJoin(participants, eq(availabilities.participantId, participants.id))
+    .innerJoin(participants, eq(participants.id, availabilities.participantId))
     .where(eq(participants.roomId, roomId));
 }

@@ -17,6 +17,7 @@ export type { BestWindow } from "./best-windows";
 export type { Clock, Deps } from "./context";
 export type { EntryResult, Participant } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";
+export type { SlotAvailability } from "./slot-availability";
 export type { Slot } from "./slots";
 export type { CreateTaskResult, Task } from "./tasks";
 export type { TaskStatus } from "./validation";

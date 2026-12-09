@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { formatCandidateDate, formatMinute } from "@/lib/moim/format";
 import { slotKey, slotStartMinutes, type Slot, type SlotRange } from "@/lib/moim/slots";
+import { useReportUnsavedChanges } from "./unsaved-changes";
 
 type DragMode = "paint" | "erase";
 
@@ -37,6 +38,7 @@ export function MyAvailabilityGrid({
   const dirty = selected.size !== saved.size || [...selected].some((k) => !saved.has(k));
   const dates = range.candidateDates;
   const minutes = slotStartMinutes(range);
+  useReportUnsavedChanges(dirty);
 
   useEffect(() => {
     if (!dirty) return;

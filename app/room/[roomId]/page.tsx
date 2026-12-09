@@ -4,10 +4,14 @@ import { Suspense } from "react";
 import { formatCandidateDate, formatMinute } from "@/lib/moim/format";
 import { getMoimBoard } from "@/lib/server/board";
 import { readSessionCookie } from "@/lib/server/session";
+import { AvailabilityLayout } from "./availability-layout";
 import { BestWindowsPanel } from "./best-windows-panel";
 import { CopyLinkButton } from "./copy-link-button";
 import { EntryPanel } from "./entry-panel";
+import { Heatmap } from "./heatmap";
 import { MyAvailabilityGrid } from "./my-availability-grid";
+import { RoomRefresher } from "./room-refresher";
+import { UnsavedChangesProvider } from "./unsaved-changes";
 import { TaskBoard } from "./task-board";
 
 export default function RoomPage({ params }: PageProps<"/room/[roomId]">) {
@@ -31,7 +35,8 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
   const { room, participants, me } = view;
 
   return (
-    <>
+    <UnsavedChangesProvider>
+      <RoomRefresher />
       <header className="flex flex-col gap-3 border-b border-zinc-200 pb-6 dark:border-zinc-800">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight break-all">{room.title}</h1>
@@ -47,15 +52,29 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
         </dl>
       </header>
       <EntryPanel roomId={room.id} me={me} />
-      {me && (
-        <MyAvailabilityGrid
-          key={me.id}
-          roomId={room.id}
-          range={room}
-          initial={view.myAvailability}
-        />
-      )}
-      <BestWindowsPanel windows={view.bestWindows} participantCount={participants.length} />
+      <AvailabilityLayout
+        myGrid={
+          me && (
+            <MyAvailabilityGrid
+              key={me.id}
+              roomId={room.id}
+              range={room}
+              initial={view.myAvailability}
+            />
+          )
+        }
+        heatmap={
+          <Heatmap
+            range={room}
+            participants={participants}
+            slotAvailability={view.slotAvailability}
+            meId={me?.id}
+          />
+        }
+        bestWindows={
+          <BestWindowsPanel windows={view.bestWindows} participantCount={participants.length} />
+        }
+      />
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">참여자 {participants.length}명</h2>
         {participants.length === 0 ? (
@@ -83,6 +102,6 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
         participants={participants}
         me={me}
       />
-    </>
+    </UnsavedChangesProvider>
   );
 }

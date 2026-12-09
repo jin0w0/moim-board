@@ -5,6 +5,7 @@ import { listAvailability, listRoomAvailability } from "./availability";
 import { bestWindows, type BestWindow } from "./best-windows";
 import type { Deps } from "./context";
 import { checkSession, listParticipants, type Participant } from "./participants";
+import { aggregateSlotAvailability, type SlotAvailability } from "./slot-availability";
 import type { Slot } from "./slots";
 import { listTasks, type Task } from "./tasks";
 import {
@@ -42,6 +43,11 @@ export type RoomView = {
   myAvailability: Slot[];
   /** Every Task of the room, oldest first, with overdue flags. */
   tasks: Task[];
+  /**
+   * Every Slot of the room (dates, then start minute) with the IDs of the
+   * Participants available then, in entry order. Same for Viewers.
+   */
+  slotAvailability: SlotAvailability[];
   /**
    * Top 3 Best Windows across all Participants (empty when nobody has saved
    * any Slot). The total for "N/전체 명" is `participants.length`.
@@ -113,6 +119,11 @@ export async function getRoomView(
     me,
     myAvailability,
     tasks,
+    slotAvailability: aggregateSlotAvailability(
+      room,
+      participants.map((p) => p.id),
+      roomAvailability,
+    ),
     bestWindows: bestWindows(room, roomAvailability),
   };
 }
