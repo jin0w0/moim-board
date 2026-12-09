@@ -9,14 +9,14 @@
 import { saveAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, enter } from "./participants";
-import { createRoom, getRoomView } from "./rooms";
+import { createRoom, getRoomView, renameRoom } from "./rooms";
 import { createTask, deleteTask, setTaskStatus } from "./tasks";
 
 export type { SaveAvailabilityResult } from "./availability";
 export type { BestWindow } from "./best-windows";
 export type { Clock, Deps } from "./context";
 export type { EntryResult, Participant } from "./participants";
-export type { CreateRoomResult, Room, RoomView } from "./rooms";
+export type { CreateRoomResult, RenameRoomResult, Room, RoomView } from "./rooms";
 export type { SlotAvailability } from "./slot-availability";
 export type { Slot } from "./slots";
 export type { CreateTaskResult, DeleteTaskResult, SetTaskStatusResult, Task } from "./tasks";
@@ -28,6 +28,9 @@ export function createMoimBoard(deps: Deps) {
     /** `sessionToken` omitted (or invalid) means the caller is a Viewer. */
     getRoomView: (roomId: string, sessionToken?: string) =>
       getRoomView(deps, roomId, sessionToken),
+    /** Participants only; title trimmed, 1~50 chars; last write wins. */
+    renameRoom: (roomId: string, sessionToken: string | undefined, title: unknown) =>
+      renameRoom(deps, roomId, sessionToken, title),
     enter: (roomId: string, input: unknown) => enter(deps, roomId, input),
     /** The Participant for this session in this room, or `null` (Viewer). */
     checkSession: (roomId: string, sessionToken: string | undefined) =>

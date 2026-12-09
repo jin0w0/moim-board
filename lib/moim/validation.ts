@@ -43,6 +43,19 @@ function isSlotBoundary(value: unknown): value is number {
 }
 
 /**
+ * Validates an untrusted room title (creating or renaming a room): trimmed,
+ * then 1 to TITLE_MAX characters.
+ */
+export function validateTitle(input: unknown): Validated<string, "title"> {
+  const title = typeof input === "string" ? input.trim() : "";
+  const length = [...title].length;
+  if (length === 0) return { ok: false, errors: { title: "제목을 입력해 주세요." } };
+  if (length > TITLE_MAX)
+    return { ok: false, errors: { title: `제목은 ${TITLE_MAX}자 이하로 입력해 주세요.` } };
+  return { ok: true, value: title };
+}
+
+/**
  * Validates untrusted "create room" input. The title is trimmed; candidate
  * dates come back sorted ascending.
  */
@@ -56,11 +69,9 @@ export function validateCreateRoom(
   >;
   const errors: FieldErrors<CreateRoomField> = {};
 
-  const title = typeof raw.title === "string" ? raw.title.trim() : "";
-  const titleLength = [...title].length;
-  if (titleLength === 0) errors.title = "제목을 입력해 주세요.";
-  else if (titleLength > TITLE_MAX)
-    errors.title = `제목은 ${TITLE_MAX}자 이하로 입력해 주세요.`;
+  const titleCheck = validateTitle(raw.title);
+  const title = titleCheck.ok ? titleCheck.value : "";
+  if (!titleCheck.ok) errors.title = titleCheck.errors.title;
 
   const dates: unknown[] = Array.isArray(raw.candidateDates) ? raw.candidateDates : [];
   if (dates.length === 0) errors.candidateDates = "후보 날짜를 1개 이상 골라 주세요.";

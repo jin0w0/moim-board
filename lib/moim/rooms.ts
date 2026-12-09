@@ -10,6 +10,7 @@ import type { Slot } from "./slots";
 import { listTasks, type Task } from "./tasks";
 import {
   validateCreateRoom,
+  validateTitle,
   type CreateRoomField,
   type FieldErrors,
 } from "./validation";
@@ -83,6 +84,35 @@ export async function findRoom(deps: Deps, roomId: string): Promise<Room | null>
     .where(eq(rooms.id, roomId));
   if (!row) return null;
   return { ...row, candidateDates: [...row.candidateDates].sort() };
+}
+
+export type RenameRoomResult =
+  | { ok: true; room: Room }
+  | { ok: false; status: "room_not_found" }
+  /** The caller is a Viewer: only Participants can edit the room. */
+  | { ok: false; status: "viewer" }
+  | { ok: false; status: "invalid"; errors: FieldErrors<"title"> };
+
+/**
+ * Change the room's title as the session's Participant (any Participant may,
+ * ADR 0002). Same title rule as creating a room; concurrent renames end with
+ * the last one written. Checks run room → session → input.
+ */
+export async function renameRoom(
+  deps: Deps,
+  roomId: string,
+  sessionToken: string | undefined,
+  title: unknown,
+): Promise<RenameRoomResult> {
+  if (!(await findRoom(deps, roomId))) return { ok: false, status: "room_not_found" };
+  if (!(await checkSession(deps, roomId, sessionToken))) return { ok: false, status: "viewer" };
+  const validated = validateTitle(title);
+  if (!validated.ok) return { ok: false, status: "invalid", errors: validated.errors };
+
+  await deps.db.update(rooms).set({ title: validated.value }).where(eq(rooms.id, roomId));
+  const room = await findRoom(deps, roomId);
+  if (!room) return { ok: false, status: "room_not_found" };
+  return { ok: true, room };
 }
 
 /**
