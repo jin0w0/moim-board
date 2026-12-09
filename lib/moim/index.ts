@@ -8,14 +8,14 @@
  */
 import { saveAvailability } from "./availability";
 import type { Deps } from "./context";
-import { checkSession, enter } from "./participants";
+import { checkSession, enter, removeParticipant } from "./participants";
 import { createRoom, getRoomView } from "./rooms";
 import { createTask, deleteTask, setTaskStatus } from "./tasks";
 
 export type { SaveAvailabilityResult } from "./availability";
 export type { BestWindow } from "./best-windows";
 export type { Clock, Deps } from "./context";
-export type { EntryResult, Participant } from "./participants";
+export type { EntryResult, Participant, RemoveParticipantResult } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";
 export type { SlotAvailability } from "./slot-availability";
 export type { Slot } from "./slots";
@@ -51,6 +51,15 @@ export function createMoimBoard(deps: Deps) {
     /** Participants only; any Task of the room. */
     deleteTask: (roomId: string, sessionToken: string | undefined, taskId: string) =>
       deleteTask(deps, roomId, sessionToken, taskId),
+    /**
+     * Participants only; removes any Participant of the room (themself
+     * included) with their Availability. Refused while they are an Assignee.
+     */
+    removeParticipant: (
+      roomId: string,
+      sessionToken: string | undefined,
+      participantId: string,
+    ) => removeParticipant(deps, roomId, sessionToken, participantId),
   };
 }
 
