@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees (each has its own copy of the repo).
+    ".claude/worktrees/**",
   ]),
 ]);
 
