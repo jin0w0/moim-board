@@ -10,6 +10,7 @@ import { EntryPanel } from "./entry-panel";
 import { Heatmap } from "./heatmap";
 import { MyAvailabilityGrid } from "./my-availability-grid";
 import { RoomRefresher } from "./room-refresher";
+import { UnsavedChangesProvider } from "./unsaved-changes";
 import { TaskBoard } from "./task-board";
 
 export default function RoomPage({ params }: PageProps<"/room/[roomId]">) {
@@ -33,7 +34,7 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
   const { room, participants, me } = view;
 
   return (
-    <>
+    <UnsavedChangesProvider>
       <RoomRefresher />
       <header className="flex flex-col gap-3 border-b border-zinc-200 pb-6 dark:border-zinc-800">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -97,6 +98,6 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
         participants={participants}
         me={me}
       />
-    </>
+    </UnsavedChangesProvider>
   );
 }
