@@ -75,6 +75,7 @@ describe("enter", () => {
 
   it("treats nicknames that differ only in case as different participants", async () => {
     const upper = await enterOk("Minsu", "1234");
+    t.clock.advance(1000);
     const lower = await t.board.enter(roomId, { nickname: "minsu", pin: "9999" });
     expect(lower).toMatchObject({ ok: true, status: "created" });
     expect(lower.ok && lower.participant.id).not.toBe(upper.participant.id);
