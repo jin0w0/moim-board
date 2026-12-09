@@ -3,6 +3,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -43,6 +44,22 @@ export const participants = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
   },
   (t) => [unique("participants_room_nickname_unique").on(t.roomId, t.nickname)],
+);
+
+/**
+ * A Participant's Availability: one row per Slot they marked, keyed by
+ * (participant, date, start minute). Saving replaces all of a Participant's rows.
+ */
+export const availabilities = pgTable(
+  "availabilities",
+  {
+    participantId: uuid("participant_id")
+      .notNull()
+      .references(() => participants.id),
+    date: date("date", { mode: "string" }).notNull(),
+    startMinute: integer("start_minute").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.participantId, t.date, t.startMinute] })],
 );
 
 /**
