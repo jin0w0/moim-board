@@ -265,18 +265,20 @@ describe("entry protection", { timeout: 30_000 }, () => {
     await enterOk("민수", "1234");
     const fifth = (await wrongPin(5))[4];
     const lockedUntil = new Date("2026-03-02T10:05:00+09:00");
-    expect(fifth).toEqual({ ok: false, status: "locked", lockedUntil });
+    expect(fifth).toEqual({ ok: false, status: "locked", lockedUntil, retryAfterSeconds: 300 });
 
     t.clock.advance(4 * MINUTE + 59 * SECOND);
     expect(await t.board.enter(roomId, { nickname: "민수", pin: "1234" })).toEqual({
       ok: false,
       status: "locked",
       lockedUntil,
+      retryAfterSeconds: 1,
     });
     expect(await t.board.enter(roomId, { nickname: "민수", pin: "0000" })).toEqual({
       ok: false,
       status: "locked",
       lockedUntil,
+      retryAfterSeconds: 1,
     });
   });
 
@@ -321,7 +323,7 @@ describe("entry protection", { timeout: 30_000 }, () => {
     expect(remaining).toEqual([1, 2, 3, 4]);
     const lockedUntil = new Date("2026-03-02T10:05:00+09:00");
     expect(results.filter((r) => r.ok === false && r.status === "locked")).toEqual(
-      Array(3).fill({ ok: false, status: "locked", lockedUntil }),
+      Array(3).fill({ ok: false, status: "locked", lockedUntil, retryAfterSeconds: 300 }),
     );
     expect(await t.board.enter(roomId, { nickname: "민수", pin: "1234" })).toMatchObject({
       status: "locked",

@@ -38,7 +38,8 @@ function isOverdue(dueDate: string | null, status: TaskStatus, today: string): b
 
 /**
  * Create a Task (status todo) in this room for the session's Participant.
- * The Assignee must be a Participant of the same room.
+ * The Assignee must be a Participant of the same room. Checks run room →
+ * session → input, so a Viewer is always told `viewer`.
  */
 export async function createTask(
   deps: Deps,
@@ -46,11 +47,10 @@ export async function createTask(
   sessionToken: string | undefined,
   input: unknown,
 ): Promise<CreateTaskResult> {
+  const denied = await denyTaskChange(deps, roomId, sessionToken);
+  if (denied) return denied;
   const validated = validateCreateTask(input);
   if (!validated.ok) return { ok: false, status: "invalid", errors: validated.errors };
-  if (!(await roomExists(deps, roomId))) return { ok: false, status: "room_not_found" };
-  const me = await checkSession(deps, roomId, sessionToken);
-  if (!me) return { ok: false, status: "viewer" };
 
   const { content, assigneeId, dueDate } = validated.value;
   const [assignee] = UUID_PATTERN.test(assigneeId)
@@ -140,7 +140,10 @@ function taskInRoom(roomId: string, taskId: string) {
   return and(eq(tasks.id, taskId), eq(tasks.roomId, roomId));
 }
 
-/** Room and Participant checks shared by the Task change use cases; `null` means allowed. */
+/**
+ * Room and Participant checks shared by the Task use cases, run before any
+ * input or target check; `null` means allowed.
+ */
 async function denyTaskChange(
   deps: Deps,
   roomId: string,
@@ -162,9 +165,9 @@ export async function setTaskStatus(
   taskId: string,
   status: unknown,
 ): Promise<SetTaskStatusResult> {
-  if (!isTaskStatus(status)) return { ok: false, status: "invalid" };
   const denied = await denyTaskChange(deps, roomId, sessionToken);
   if (denied) return denied;
+  if (!isTaskStatus(status)) return { ok: false, status: "invalid" };
   if (!UUID_PATTERN.test(taskId)) return { ok: false, status: "task_not_found" };
   const [updated] = await deps.db
     .update(tasks)

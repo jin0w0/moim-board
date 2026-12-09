@@ -181,6 +181,13 @@ describe("createTask", () => {
     expect((await t.board.getRoomView(roomId))?.tasks).toEqual([]);
   });
 
+  it("rejects a Viewer before looking at the input", async () => {
+    expect(await t.board.createTask(roomId, undefined, { content: "", assigneeId: "" })).toEqual({
+      ok: false,
+      status: "viewer",
+    });
+  });
+
   it("reports a missing room", async () => {
     const minsu = await enterOk("민수");
     const result = await t.board.createTask("ZZZZZZZZZZ", minsu.sessionToken, {
@@ -300,6 +307,15 @@ describe("setTaskStatus", () => {
       });
     }
     expect((await t.board.getRoomView(roomId))?.tasks[0].status).toBe("todo");
+  });
+
+  it("rejects a Viewer before looking at the target status", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    expect(await t.board.setTaskStatus(roomId, undefined, taskId, "finished")).toEqual({
+      ok: false,
+      status: "viewer",
+    });
   });
 
   it("rejects a value that is not a TaskStatus", async () => {

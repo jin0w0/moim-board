@@ -130,6 +130,20 @@ describe("saveAvailability", () => {
     expect(await myAvailability(token)).toEqual([{ date: "2026-03-05", startMinute: 540 }]);
   });
 
+  it("reports a missing room", async () => {
+    const token = await enterToken("민수");
+    expect(
+      await t.board.saveAvailability("ZZZZZZZZZZ", token, [{ date: "2026-03-03", startMinute: 540 }]),
+    ).toEqual({ ok: false, status: "room_not_found" });
+  });
+
+  it("rejects a Viewer before looking at the slots", async () => {
+    expect(await t.board.saveAvailability(roomId, undefined, "not slots")).toEqual({
+      ok: false,
+      status: "viewer",
+    });
+  });
+
   it("rejects input that is not a list of slots", async () => {
     const token = await enterToken("민수");
     expect(await t.board.saveAvailability(roomId, token, { slots: [] })).toEqual({

@@ -21,7 +21,8 @@ export type Participant = { id: string; nickname: string };
 
 /**
  * Outcome of an entry attempt. `wrong_pin` tells how many attempts remain
- * before the lock; `locked` refuses any PIN until `lockedUntil`; `room_full`
+ * before the lock; `locked` refuses any PIN until `lockedUntil`, which is
+ * `retryAfterSeconds` (at least 1, per the injected clock) away; `room_full`
  * refuses a new nickname (existing Participants can still enter).
  */
 export type EntryResult =
@@ -34,7 +35,7 @@ export type EntryResult =
   | { ok: false; status: "invalid"; errors: FieldErrors<EntryField> }
   | { ok: false; status: "room_not_found" }
   | { ok: false; status: "wrong_pin"; remainingAttempts: number }
-  | { ok: false; status: "locked"; lockedUntil: Date }
+  | { ok: false; status: "locked"; lockedUntil: Date; retryAfterSeconds: number }
   | { ok: false; status: "room_full" };
 
 const LOCK_MS = LOCK_MINUTES * 60 * 1000;
@@ -123,7 +124,7 @@ async function enterExisting(
   pin: string,
 ): Promise<EntryResult> {
   const now = deps.clock();
-  if (row.lockedUntil && row.lockedUntil > now) return locked(row.lockedUntil);
+  if (row.lockedUntil && row.lockedUntil > now) return locked(row.lockedUntil, now);
   if (!(await verifyPin(pin, row.pinHash))) return recordFailure(deps, row.id, now);
 
   const [reset] = await deps.db
@@ -135,8 +136,9 @@ async function enterExisting(
   return entered(deps, "entered", reset);
 }
 
-function locked(lockedUntil: Date): EntryResult {
-  return { ok: false, status: "locked", lockedUntil };
+function locked(lockedUntil: Date, now: Date): EntryResult {
+  const retryAfterSeconds = Math.max(1, Math.ceil((lockedUntil.getTime() - now.getTime()) / 1000));
+  return { ok: false, status: "locked", lockedUntil, retryAfterSeconds };
 }
 
 /** No lock, or one that has passed at `now`. */
@@ -165,7 +167,7 @@ async function recordFailure(deps: Deps, participantId: string, now: Date): Prom
       lockedUntil: participants.lockedUntil,
     });
   if (!row) return currentLock(deps, participantId);
-  if (row.lockedUntil) return locked(row.lockedUntil);
+  if (row.lockedUntil) return locked(row.lockedUntil, now);
   return {
     ok: false,
     status: "wrong_pin",
@@ -179,7 +181,8 @@ async function currentLock(deps: Deps, participantId: string): Promise<EntryResu
     .select({ lockedUntil: participants.lockedUntil })
     .from(participants)
     .where(eq(participants.id, participantId));
-  return locked(row.lockedUntil ?? deps.clock());
+  const now = deps.clock();
+  return locked(row.lockedUntil ?? now, now);
 }
 
 /**

@@ -8,8 +8,9 @@ import { parseRoomSlots, type Slot } from "./slots";
 
 export type SaveAvailabilityResult =
   | { ok: true }
-  /** No Participant session for this room (also: no such room). */
+  /** No Participant session for this room. */
   | { ok: false; status: "viewer" }
+  | { ok: false; status: "room_not_found" }
   /** Not a list of Slots, or some Slot is outside the room's dates and time range. */
   | { ok: false; status: "invalid" };
 
@@ -23,11 +24,11 @@ export async function saveAvailability(
   sessionToken: string | undefined,
   input: unknown,
 ): Promise<SaveAvailabilityResult> {
+  const room = await findRoom(deps, roomId);
+  if (!room) return { ok: false, status: "room_not_found" };
   const me = await checkSession(deps, roomId, sessionToken);
   if (!me) return { ok: false, status: "viewer" };
-  // A session for this room implies the room exists.
-  const room = await findRoom(deps, roomId);
-  const slots = room && parseRoomSlots(room, input);
+  const slots = parseRoomSlots(room, input);
   if (!slots) return { ok: false, status: "invalid" };
   await deps.db.transaction(async (tx) => {
     await tx.delete(availabilities).where(eq(availabilities.participantId, me.id));
