@@ -10,6 +10,7 @@ import { CopyLinkButton } from "./copy-link-button";
 import { EntryPanel } from "./entry-panel";
 import { Heatmap } from "./heatmap";
 import { MyAvailabilityGrid } from "./my-availability-grid";
+import { RoomEditPanel } from "./room-edit-panel";
 import { RoomRefresher } from "./room-refresher";
 import { UnsavedChangesProvider } from "./unsaved-changes";
 import { TaskBoard } from "./task-board";
@@ -50,6 +51,7 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
             {formatMinute(room.startMinute)} ~ {formatMinute(room.endMinute)} (한국 시간)
           </dd>
         </dl>
+        {me && <RoomEditPanel room={room} />}
       </header>
       <EntryPanel roomId={room.id} me={me} />
       <AvailabilityLayout
