@@ -38,6 +38,12 @@ export function slotKey(slot: Slot): string {
   return `${slot.date}@${slot.startMinute}`;
 }
 
+/** The Slot a `slotKey` was made from. */
+export function parseSlotKey(key: string): Slot {
+  const at = key.lastIndexOf("@");
+  return { date: key.slice(0, at), startMinute: Number(key.slice(at + 1)) };
+}
+
 /** Whether a Slot falls on a candidate date, inside the range, on a 30-minute boundary. */
 export function isRoomSlot(range: SlotRange, slot: Slot): boolean {
   return (

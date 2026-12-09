@@ -129,7 +129,7 @@ export async function renameRoom(
  * run one at a time, so a check-then-update inside `fn` is atomic. Returns
  * `null` without calling `fn` if the room does not exist.
  */
-export async function withLockedRoom<T>(
+async function withLockedRoom<T>(
   deps: Deps,
   roomId: string,
   fn: (tx: Tx, candidateDates: string[]) => Promise<T>,
@@ -146,7 +146,7 @@ export async function withLockedRoom<T>(
 }
 
 /** Writes a room's candidate dates (sorted) inside `withLockedRoom`; returns them. */
-export async function setCandidateDates(
+async function setCandidateDates(
   tx: Tx,
   roomId: string,
   candidateDates: string[],

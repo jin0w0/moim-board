@@ -55,17 +55,27 @@ export function validateTitle(input: unknown): Validated<string, "title"> {
   return { ok: true, value: title };
 }
 
+const PAST_DATE = "오늘 이전 날짜는 고를 수 없습니다.";
+
 /**
- * Validates one untrusted Candidate Date to add to a room: a real
- * "YYYY-MM-DD" date, `today` (KST) or later.
+ * The per-date rule for picking a Candidate Date (creating a room or adding
+ * one): a real "YYYY-MM-DD" date, `today` (KST) or later.
  */
+function candidateDateProblem(input: unknown, today: string): "not_a_date" | "past" | null {
+  if (!isCalendarDate(input)) return "not_a_date";
+  if (input < today) return "past";
+  return null;
+}
+
+/** Validates one untrusted Candidate Date to add to a room (see `candidateDateProblem`). */
 export function validateCandidateDate(
   input: unknown,
   today: string,
 ): Validated<string, "date"> {
-  if (!isCalendarDate(input)) return { ok: false, errors: { date: "날짜를 골라 주세요." } };
-  if (input < today) return { ok: false, errors: { date: "오늘 이전 날짜는 고를 수 없습니다." } };
-  return { ok: true, value: input };
+  const problem = candidateDateProblem(input, today);
+  if (problem === "not_a_date") return { ok: false, errors: { date: "날짜를 골라 주세요." } };
+  if (problem === "past") return { ok: false, errors: { date: PAST_DATE } };
+  return { ok: true, value: input as string };
 }
 
 /**
@@ -99,12 +109,13 @@ export function validateCreateRoom(
   if (dates.length === 0) errors.candidateDates = "후보 날짜를 1개 이상 골라 주세요.";
   else if (dates.length > CANDIDATE_DATES_MAX)
     errors.candidateDates = `후보 날짜는 최대 ${CANDIDATE_DATES_MAX}개까지 고를 수 있습니다.`;
-  else if (!dates.every(isCalendarDate))
-    errors.candidateDates = "올바르지 않은 날짜가 있습니다.";
-  else if (new Set(dates).size !== dates.length)
-    errors.candidateDates = "같은 날짜를 두 번 고를 수 없습니다.";
-  else if (dates.some((d) => d < today))
-    errors.candidateDates = "오늘 이전 날짜는 고를 수 없습니다.";
+  else {
+    const problems = dates.map((d) => candidateDateProblem(d, today));
+    if (problems.includes("not_a_date")) errors.candidateDates = "올바르지 않은 날짜가 있습니다.";
+    else if (new Set(dates).size !== dates.length)
+      errors.candidateDates = "같은 날짜를 두 번 고를 수 없습니다.";
+    else if (problems.includes("past")) errors.candidateDates = PAST_DATE;
+  }
 
   const { startMinute, endMinute } = raw;
   if (!isSlotBoundary(startMinute) || !isSlotBoundary(endMinute))

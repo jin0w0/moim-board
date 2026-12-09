@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { formatCandidateDate, formatMinute } from "@/lib/moim/format";
-import { slotKey, slotStartMinutes, type Slot, type SlotRange } from "@/lib/moim/slots";
+import { parseSlotKey, slotKey, slotStartMinutes, type Slot, type SlotRange } from "@/lib/moim/slots";
 import { useReportUnsavedChanges } from "./unsaved-changes";
 
 type DragMode = "paint" | "erase";
@@ -12,7 +12,7 @@ const DATES_CHANGED = "방의 후보 날짜가 바뀌었습니다. 다시 확인
 
 /** The Slot keys of `keys` whose date is one of `dates`. */
 function keepDates(keys: Set<string>, dates: string[]): Set<string> {
-  const kept = [...keys].filter((key) => dates.includes(key.split("@")[0]));
+  const kept = [...keys].filter((key) => dates.includes(parseSlotKey(key).date));
   return kept.length === keys.size ? keys : new Set(kept);
 }
 
@@ -117,10 +117,7 @@ export function MyAvailabilityGrid({
     setPending(true);
     setMessage(null);
     const snapshot = selected;
-    const slots = [...snapshot].map((key) => {
-      const [date, minute] = key.split("@");
-      return { date, startMinute: Number(minute) };
-    });
+    const slots = [...snapshot].map(parseSlotKey);
     try {
       const response = await fetch(`/api/rooms/${roomId}/availability`, {
         method: "PUT",
