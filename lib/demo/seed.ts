@@ -6,7 +6,8 @@
 import { randomInt } from "node:crypto";
 import type { Clock, MoimBoard, TaskStatus } from "@/lib/moim";
 import { slotStartMinutes } from "@/lib/moim/slots";
-import { kstToday, PIN_LENGTH } from "@/lib/moim/validation";
+import { kstToday } from "@/lib/moim/time";
+import { PIN_LENGTH } from "@/lib/moim/validation";
 
 const DAYS = 5;
 const START_MINUTE = 10 * 60;

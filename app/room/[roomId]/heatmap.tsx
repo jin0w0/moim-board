@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Participant, SlotAvailability } from "@/lib/moim";
 import { formatCandidateDate, formatMinute } from "@/lib/moim/format";
 import { slotKey, slotStartMinutes, type SlotRange } from "@/lib/moim/slots";
-import { SLOT_MINUTES } from "@/lib/moim/validation";
+import { SLOT_MINUTES } from "@/lib/moim/slots";
 
 /** Most legend swatches shown; larger rooms get evenly spaced counts. */
 const LEGEND_MAX_STEPS = 6;

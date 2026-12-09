@@ -3,7 +3,8 @@
  * server-only imports.
  */
 
-import { DAY_MINUTES, type TaskStatus } from "./validation";
+import type { TaskStatus } from "./task-status";
+import { DAY_MINUTES, KST_OFFSET_MS } from "./time";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -19,8 +20,6 @@ export function formatCandidateDate(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEKDAYS[d.getUTCDay()]})`;
 }
-
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 /**
  * "HH:MM" in KST for an instant, rounded up to the minute so that the time

@@ -5,14 +5,13 @@ import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { formatCandidateDate, formatMinute } from "@/lib/moim/format";
 import {
   CANDIDATE_DATES_MAX,
-  DAY_MINUTES,
-  SLOT_MINUTES,
   TITLE_MAX,
-  kstToday,
   validateCreateRoom,
   type CreateRoomField,
   type FieldErrors,
 } from "@/lib/moim/validation";
+import { SLOT_MINUTES } from "@/lib/moim/slots";
+import { DAY_MINUTES, kstToday } from "@/lib/moim/time";
 
 const MINUTE_OPTIONS = Array.from(
   { length: DAY_MINUTES / SLOT_MINUTES + 1 },

@@ -3,16 +3,10 @@ import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { participants, rooms } from "@/lib/db/schema";
 import type { Deps } from "./context";
 import { hashPin, readSessionToken, signSessionToken, verifyPin } from "./credentials";
+import { LOCK_MINUTES, MAX_FAILED_ATTEMPTS, MAX_PARTICIPANTS } from "./entry-policy";
 import { isUuid } from "./ids";
 import { findRoom } from "./rooms";
-import {
-  LOCK_MINUTES,
-  MAX_FAILED_ATTEMPTS,
-  MAX_PARTICIPANTS,
-  validateEntry,
-  type EntryField,
-  type FieldErrors,
-} from "./validation";
+import { validateEntry, type EntryField, type FieldErrors } from "./validation";
 
 /** A Participant as every response shows it. Never carries the PIN hash. */
 export type Participant = { id: string; nickname: string };

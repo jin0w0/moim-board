@@ -3,7 +3,7 @@
  * client-safe.
  */
 import { roomSlots, slotKey, type Slot, type SlotRange } from "./slots";
-import { SLOT_MINUTES } from "./validation";
+import { SLOT_MINUTES } from "./slots";
 
 /** A run of consecutive Slots on one date with the same number of available Participants. */
 export type BestWindow = {

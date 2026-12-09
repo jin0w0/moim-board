@@ -9,11 +9,11 @@ import { aggregateSlotAvailability, type SlotAvailability } from "./slot-availab
 import type { Slot } from "./slots";
 import { listTasks, type Task } from "./tasks";
 import {
-  kstToday,
   validateCreateRoom,
   type CreateRoomField,
   type FieldErrors,
 } from "./validation";
+import { kstToday } from "./time";
 
 const ROOM_ID_ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-";

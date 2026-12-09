@@ -20,7 +20,7 @@ export type { CreateRoomResult, Room, RoomView } from "./rooms";
 export type { SlotAvailability } from "./slot-availability";
 export type { Slot } from "./slots";
 export type { CreateTaskResult, DeleteTaskResult, SetTaskStatusResult, Task } from "./tasks";
-export type { TaskStatus } from "./validation";
+export type { TaskStatus } from "./task-status";
 
 export function createMoimBoard(deps: Deps) {
   return {

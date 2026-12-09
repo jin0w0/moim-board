@@ -1,20 +1,13 @@
 /**
  * Input validation rules shared by the server (application module) and the
  * client forms. Pure: no server-only imports, no clock reads; callers pass
- * "today" in (see `kstToday`).
+ * "today" in (see `kstToday` in time.ts).
  */
+import { SLOT_MINUTES } from "./slots";
+import { DAY_MINUTES } from "./time";
 
 export const TITLE_MAX = 50;
 export const CANDIDATE_DATES_MAX = 7;
-export const SLOT_MINUTES = 30;
-export const DAY_MINUTES = 24 * 60;
-
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-/** The KST calendar date ("YYYY-MM-DD") of an instant. */
-export function kstToday(now: Date): string {
-  return new Date(now.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
-}
 
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
 
@@ -100,12 +93,6 @@ export function validateCreateRoom(
 
 export const NICKNAME_MAX = 12;
 export const PIN_LENGTH = 4;
-/** Consecutive wrong PINs (per Participant) that lock entry (ADR 0001). */
-export const MAX_FAILED_ATTEMPTS = 5;
-/** How long an entry lock lasts (ADR 0001). */
-export const LOCK_MINUTES = 5;
-/** Most Participants a Room can have; existing ones can always re-enter. */
-export const MAX_PARTICIPANTS = 30;
 const PIN_PATTERN = /^[0-9]{4}$/;
 
 export type EntryInput = { nickname: string; pin: string };
@@ -135,19 +122,6 @@ export function validateEntry(input: unknown): Validated<EntryInput, EntryField>
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { nickname, pin } };
-}
-
-/** TaskStatus values: todo (진행 전) / doing (진행 중) / done (완료). */
-export const TASK_STATUSES = ["todo", "doing", "done"] as const;
-export type TaskStatus = (typeof TASK_STATUSES)[number];
-
-export function isTaskStatus(value: unknown): value is TaskStatus {
-  return (TASK_STATUSES as readonly unknown[]).includes(value);
-}
-
-/** The status button's cycle: todo → doing → done → todo. Computed by the screen. */
-export function nextTaskStatus(status: TaskStatus): TaskStatus {
-  return TASK_STATUSES[(TASK_STATUSES.indexOf(status) + 1) % TASK_STATUSES.length];
 }
 
 export const TASK_CONTENT_MAX = 100;

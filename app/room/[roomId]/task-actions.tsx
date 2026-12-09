@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Task } from "@/lib/moim";
 import { TASK_STATUS_LABEL } from "@/lib/moim/format";
-import { nextTaskStatus } from "@/lib/moim/validation";
+import { nextTaskStatus } from "@/lib/moim/task-status";
 
 const FAILED = "요청을 처리하지 못했습니다. 다시 시도해 주세요.";
 

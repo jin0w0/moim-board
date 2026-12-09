@@ -6,15 +6,13 @@ import type { Participant } from "@/lib/moim";
 import { formatKstTime } from "@/lib/moim/format";
 import { useConfirmDiscardUnsaved } from "./unsaved-changes";
 import {
-  LOCK_MINUTES,
-  MAX_FAILED_ATTEMPTS,
-  MAX_PARTICIPANTS,
   NICKNAME_MAX,
   PIN_LENGTH,
   validateEntry,
   type EntryField,
   type FieldErrors,
 } from "@/lib/moim/validation";
+import { LOCK_MINUTES, MAX_FAILED_ATTEMPTS, MAX_PARTICIPANTS } from "@/lib/moim/entry-policy";
 
 /**
  * Entry form for a Viewer, or "○○로 입장함 · 나가기" for a Participant.

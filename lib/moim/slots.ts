@@ -6,7 +6,8 @@
  * A Slot is one 30-minute slot of the time range: a candidate date ("YYYY-MM-DD", KST) and the
  * minute (since midnight KST) it starts at.
  */
-import { SLOT_MINUTES } from "./validation";
+/** Length of one Slot in minutes. */
+export const SLOT_MINUTES = 30;
 
 export type Slot = { date: string; startMinute: number };
 

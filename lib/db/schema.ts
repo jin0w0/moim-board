@@ -9,7 +9,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { TASK_STATUSES } from "../moim/validation";
+import { TASK_STATUSES } from "../moim/task-status";
 
 /**
  * Drizzle schema: the single source for migrations (`npm run db:generate`).
