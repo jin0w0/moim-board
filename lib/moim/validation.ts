@@ -130,3 +130,52 @@ export function validateEntry(input: unknown): Validated<EntryInput, EntryField>
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { nickname, pin } };
 }
+
+/** TaskStatus values: todo (진행 전) / doing (진행 중) / done (완료). */
+export const TASK_STATUSES = ["todo", "doing", "done"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_CONTENT_MAX = 100;
+
+export type CreateTaskInput = {
+  content: string;
+  assigneeId: string;
+  /** "YYYY-MM-DD" (KST), or `null` for no due date. Past dates are allowed. */
+  dueDate: string | null;
+};
+
+export type CreateTaskField = "content" | "assigneeId" | "dueDate";
+
+/**
+ * Validates untrusted "create task" input. The content is trimmed; an empty
+ * or missing due date means none. Whether the Assignee is a Participant of
+ * the room is checked by the application module, not here.
+ */
+export function validateCreateTask(
+  input: unknown,
+): Validated<CreateTaskInput, CreateTaskField> {
+  const raw = (typeof input === "object" && input !== null ? input : {}) as Record<
+    string,
+    unknown
+  >;
+  const errors: FieldErrors<CreateTaskField> = {};
+
+  const content = typeof raw.content === "string" ? raw.content.trim() : "";
+  const contentLength = [...content].length;
+  if (contentLength === 0) errors.content = "할 일 내용을 입력해 주세요.";
+  else if (contentLength > TASK_CONTENT_MAX)
+    errors.content = `할 일 내용은 ${TASK_CONTENT_MAX}자 이하로 입력해 주세요.`;
+
+  const assigneeId = typeof raw.assigneeId === "string" ? raw.assigneeId : "";
+  if (assigneeId === "") errors.assigneeId = "담당자를 골라 주세요.";
+
+  const rawDue = raw.dueDate;
+  let dueDate: string | null = null;
+  if (rawDue !== undefined && rawDue !== null && rawDue !== "") {
+    if (isCalendarDate(rawDue)) dueDate = rawDue;
+    else errors.dueDate = "마감일은 올바른 날짜로 입력해 주세요.";
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { content, assigneeId, dueDate } };
+}

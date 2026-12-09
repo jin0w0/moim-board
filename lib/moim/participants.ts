@@ -6,7 +6,7 @@ import { hashPin, readSessionToken, signSessionToken, verifyPin } from "./creden
 import { roomExists } from "./rooms";
 import { validateEntry, type EntryField, type FieldErrors } from "./validation";
 
-const UUID_PATTERN =
+export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A Participant as every response shows it. Never carries the PIN hash. */

@@ -19,8 +19,15 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1796780175992,
-      "tag": "0002_create_availabilities",
+      "when": 1796780134562,
+      "tag": "0002_create_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796780619128,
+      "tag": "0003_create_availabilities",
       "breakpoints": true
     }
   ]

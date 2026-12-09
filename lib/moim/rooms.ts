@@ -5,6 +5,7 @@ import { listAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, listParticipants, type Participant } from "./participants";
 import type { Slot } from "./slots";
+import { listTasks, type Task } from "./tasks";
 import {
   kstToday,
   validateCreateRoom,
@@ -38,6 +39,8 @@ export type RoomView = {
   me: Participant | null;
   /** My saved Slots (date, then start minute); empty for a Viewer. */
   myAvailability: Slot[];
+  /** Every Task of the room, oldest first, with overdue flags. */
+  tasks: Task[];
 };
 
 export async function createRoom(
@@ -91,9 +94,10 @@ export async function getRoomView(
 ): Promise<RoomView | null> {
   const room = await findRoom(deps, roomId);
   if (!room) return null;
-  const [participants, me] = await Promise.all([
+  const [participants, me, tasks] = await Promise.all([
     listParticipants(deps, roomId),
     checkSession(deps, roomId, sessionToken),
+    listTasks(deps, roomId),
   ]);
   const myAvailability = me ? await listAvailability(deps, me.id) : [];
   return {
@@ -101,5 +105,6 @@ export async function getRoomView(
     participants,
     me,
     myAvailability,
+    tasks,
   };
 }

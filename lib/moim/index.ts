@@ -10,12 +10,15 @@ import { saveAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, enter } from "./participants";
 import { createRoom, getRoomView } from "./rooms";
+import { createTask } from "./tasks";
 
 export type { SaveAvailabilityResult } from "./availability";
 export type { Clock, Deps } from "./context";
 export type { EntryResult, Participant } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";
 export type { Slot } from "./slots";
+export type { CreateTaskResult, Task } from "./tasks";
+export type { TaskStatus } from "./validation";
 
 export function createMoimBoard(deps: Deps) {
   return {
@@ -33,6 +36,9 @@ export function createMoimBoard(deps: Deps) {
      */
     saveAvailability: (roomId: string, sessionToken: string | undefined, slots: unknown) =>
       saveAvailability(deps, roomId, sessionToken, slots),
+    /** Participants only; input { content, assigneeId, dueDate? }. */
+    createTask: (roomId: string, sessionToken: string | undefined, input: unknown) =>
+      createTask(deps, roomId, sessionToken, input),
   };
 }
 
