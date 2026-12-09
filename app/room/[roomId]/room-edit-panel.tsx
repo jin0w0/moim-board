@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Room } from "@/lib/moim";
 import { formatCandidateDate } from "@/lib/moim/format";
+import { CandidateDateAddForm } from "./candidate-date-add-form";
 import { RoomTitleForm } from "./room-title-form";
 
 /**
@@ -37,8 +38,7 @@ export function RoomEditPanel({ room }: { room: Room }) {
             <h3 id="room-edit-dates" className="text-sm font-medium">
               후보 날짜
             </h3>
-            {/* Candidate-date add (`날짜 추가`) and per-date `×` remove controls
-                go in this section (room-editing tickets 02/03). */}
+            {/* Per-date `×` remove controls go on the chips (room-editing 03). */}
             <ul className="flex flex-wrap gap-2">
               {room.candidateDates.map((date) => (
                 <li
@@ -49,6 +49,7 @@ export function RoomEditPanel({ room }: { room: Room }) {
                 </li>
               ))}
             </ul>
+            <CandidateDateAddForm roomId={room.id} dateCount={room.candidateDates.length} />
           </section>
         </div>
       )}

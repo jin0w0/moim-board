@@ -56,6 +56,19 @@ export function validateTitle(input: unknown): Validated<string, "title"> {
 }
 
 /**
+ * Validates one untrusted Candidate Date to add to a room: a real
+ * "YYYY-MM-DD" date, `today` (KST) or later.
+ */
+export function validateCandidateDate(
+  input: unknown,
+  today: string,
+): Validated<string, "date"> {
+  if (!isCalendarDate(input)) return { ok: false, errors: { date: "날짜를 골라 주세요." } };
+  if (input < today) return { ok: false, errors: { date: "오늘 이전 날짜는 고를 수 없습니다." } };
+  return { ok: true, value: input };
+}
+
+/**
  * Validates untrusted "create room" input. The title is trimmed; candidate
  * dates come back sorted ascending.
  */

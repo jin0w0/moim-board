@@ -9,14 +9,17 @@
 import { saveAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, enter, removeParticipant } from "./participants";
-import { createRoom, getRoomView, renameRoom } from "./rooms";
+import { addCandidateDate, createRoom, getRoomView, renameRoom } from "./rooms";
 import { createTask, deleteTask, setTaskStatus } from "./tasks";
 
 export type { SaveAvailabilityResult } from "./availability";
 export type { BestWindow } from "./best-windows";
 export type { Clock, Deps } from "./context";
 export type { EntryResult, Participant, RemoveParticipantResult } from "./participants";
-export type { CreateRoomResult, RenameRoomResult, Room, RoomView } from "./rooms";
+export type {
+  AddCandidateDateResult,
+  CreateRoomResult,
+  RenameRoomResult, Room, RoomView } from "./rooms";
 export type { SlotAvailability } from "./slot-availability";
 export type { Slot } from "./slots";
 export type { CreateTaskResult, DeleteTaskResult, SetTaskStatusResult, Task } from "./tasks";
@@ -31,6 +34,12 @@ export function createMoimBoard(deps: Deps) {
     /** Participants only; title trimmed, 1~50 chars; last write wins. */
     renameRoom: (roomId: string, sessionToken: string | undefined, title: unknown) =>
       renameRoom(deps, roomId, sessionToken, title),
+    /**
+     * Participants only; adds one "YYYY-MM-DD" date (today KST or later) to
+     * the room, up to 7. An existing date succeeds unchanged.
+     */
+    addCandidateDate: (roomId: string, sessionToken: string | undefined, date: unknown) =>
+      addCandidateDate(deps, roomId, sessionToken, date),
     enter: (roomId: string, input: unknown) => enter(deps, roomId, input),
     /** The Participant for this session in this room, or `null` (Viewer). */
     checkSession: (roomId: string, sessionToken: string | undefined) =>

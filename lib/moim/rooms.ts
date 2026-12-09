@@ -4,11 +4,16 @@ import { rooms } from "@/lib/db/schema";
 import { listAvailability, listRoomAvailability } from "./availability";
 import { bestWindows, type BestWindow } from "./best-windows";
 import type { Deps } from "./context";
+
+/** The transaction handle `deps.db.transaction` passes to its callback. */
+type Tx = Parameters<Parameters<Deps["db"]["transaction"]>[0]>[0];
 import { checkSession, listParticipants, type Participant } from "./participants";
 import { aggregateSlotAvailability, type SlotAvailability } from "./slot-availability";
 import type { Slot } from "./slots";
 import { listTasks, type Task } from "./tasks";
 import {
+  CANDIDATE_DATES_MAX,
+  validateCandidateDate,
   validateCreateRoom,
   validateTitle,
   type CreateRoomField,
@@ -113,6 +118,79 @@ export async function renameRoom(
   const room = await findRoom(deps, roomId);
   if (!room) return { ok: false, status: "room_not_found" };
   return { ok: true, room };
+}
+
+/**
+ * Runs `fn` in a transaction holding the room row lock (SELECT … FOR UPDATE,
+ * as entry does for the participant cap), passing the room's current
+ * candidate dates (ascending). Concurrent candidate-date edits of one room
+ * run one at a time, so a check-then-update inside `fn` is atomic. Returns
+ * `null` without calling `fn` if the room does not exist.
+ */
+export async function withLockedRoom<T>(
+  deps: Deps,
+  roomId: string,
+  fn: (tx: Tx, candidateDates: string[]) => Promise<T>,
+): Promise<T | null> {
+  return deps.db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ candidateDates: rooms.candidateDates })
+      .from(rooms)
+      .where(eq(rooms.id, roomId))
+      .for("update");
+    if (!row) return null;
+    return fn(tx, [...row.candidateDates].sort());
+  });
+}
+
+/** Writes a room's candidate dates (sorted) inside `withLockedRoom`; returns them. */
+export async function setCandidateDates(
+  tx: Tx,
+  roomId: string,
+  candidateDates: string[],
+): Promise<string[]> {
+  const sorted = [...candidateDates].sort();
+  await tx.update(rooms).set({ candidateDates: sorted }).where(eq(rooms.id, roomId));
+  return sorted;
+}
+
+export type AddCandidateDateResult =
+  | { ok: true; candidateDates: string[] }
+  | { ok: false; status: "room_not_found" }
+  /** The caller is a Viewer: only Participants can edit the room. */
+  | { ok: false; status: "viewer" }
+  | { ok: false; status: "invalid"; errors: FieldErrors<"date"> }
+  /** The room already has CANDIDATE_DATES_MAX (7) dates. */
+  | { ok: false; status: "too_many_dates" };
+
+/**
+ * Add one Candidate Date to the room as the session's Participant. Adding a
+ * date the room already has changes nothing and succeeds. Only one date per
+ * call, so concurrent additions of different dates never overwrite each
+ * other. Checks run room → session → input.
+ */
+export async function addCandidateDate(
+  deps: Deps,
+  roomId: string,
+  sessionToken: string | undefined,
+  date: unknown,
+): Promise<AddCandidateDateResult> {
+  if (!(await findRoom(deps, roomId))) return { ok: false, status: "room_not_found" };
+  if (!(await checkSession(deps, roomId, sessionToken))) return { ok: false, status: "viewer" };
+  const validated = validateCandidateDate(date, kstToday(deps.clock()));
+  if (!validated.ok) return { ok: false, status: "invalid", errors: validated.errors };
+  const value = validated.value;
+
+  const result = await withLockedRoom(deps, roomId, async (tx, current) => {
+    if (current.includes(value)) return { ok: true as const, candidateDates: current };
+    if (current.length >= CANDIDATE_DATES_MAX)
+      return { ok: false as const, status: "too_many_dates" as const };
+    return {
+      ok: true as const,
+      candidateDates: await setCandidateDates(tx, roomId, [...current, value]),
+    };
+  });
+  return result ?? { ok: false, status: "room_not_found" };
 }
 
 /**
