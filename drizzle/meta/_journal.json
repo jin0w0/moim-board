@@ -15,6 +15,13 @@
       "when": 1796779280934,
       "tag": "0001_create_participants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796780175992,
+      "tag": "0002_create_availabilities",
+      "breakpoints": true
     }
   ]
 }

@@ -6,13 +6,16 @@
  * To add a use case: implement `fn(deps, ...args)` in the area file
  * (rooms.ts, participants.ts, ...), then expose it below.
  */
+import { saveAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, enter } from "./participants";
 import { createRoom, getRoomView } from "./rooms";
 
+export type { SaveAvailabilityResult } from "./availability";
 export type { Clock, Deps } from "./context";
 export type { EntryResult, Participant } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";
+export type { Slot } from "./slots";
 
 export function createMoimBoard(deps: Deps) {
   return {
@@ -24,6 +27,12 @@ export function createMoimBoard(deps: Deps) {
     /** The Participant for this session in this room, or `null` (Viewer). */
     checkSession: (roomId: string, sessionToken: string | undefined) =>
       checkSession(deps, roomId, sessionToken),
+    /**
+     * Replaces the session Participant's whole Availability with `slots`
+     * (`{ date, startMinute }[]`). Rejects Viewers and any out-of-room Slot.
+     */
+    saveAvailability: (roomId: string, sessionToken: string | undefined, slots: unknown) =>
+      saveAvailability(deps, roomId, sessionToken, slots),
   };
 }
 

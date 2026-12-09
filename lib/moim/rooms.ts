@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
 import { customAlphabet } from "nanoid";
 import { rooms } from "@/lib/db/schema";
+import { listAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, listParticipants, type Participant } from "./participants";
+import type { Slot } from "./slots";
 import {
   kstToday,
   validateCreateRoom,
@@ -34,6 +36,8 @@ export type RoomView = {
   participants: Participant[];
   /** The Participant this session belongs to, or `null` for a Viewer. */
   me: Participant | null;
+  /** My saved Slots (date, then start minute); empty for a Viewer. */
+  myAvailability: Slot[];
 };
 
 export async function createRoom(
@@ -59,15 +63,8 @@ export async function roomExists(deps: Deps, roomId: string): Promise<boolean> {
   return row !== undefined;
 }
 
-/**
- * Room view for a room ID as seen with `sessionToken` (a Viewer without one),
- * or `null` if no such room exists.
- */
-export async function getRoomView(
-  deps: Deps,
-  roomId: string,
-  sessionToken?: string,
-): Promise<RoomView | null> {
+/** The room with this ID (candidate dates ascending), or `null`. */
+export async function findRoom(deps: Deps, roomId: string): Promise<Room | null> {
   if (!ROOM_ID_PATTERN.test(roomId)) return null;
   const [row] = await deps.db
     .select({
@@ -80,13 +77,29 @@ export async function getRoomView(
     .from(rooms)
     .where(eq(rooms.id, roomId));
   if (!row) return null;
+  return { ...row, candidateDates: [...row.candidateDates].sort() };
+}
+
+/**
+ * Room view for a room ID as seen with `sessionToken` (a Viewer without one),
+ * or `null` if no such room exists.
+ */
+export async function getRoomView(
+  deps: Deps,
+  roomId: string,
+  sessionToken?: string,
+): Promise<RoomView | null> {
+  const room = await findRoom(deps, roomId);
+  if (!room) return null;
   const [participants, me] = await Promise.all([
     listParticipants(deps, roomId),
     checkSession(deps, roomId, sessionToken),
   ]);
+  const myAvailability = me ? await listAvailability(deps, me.id) : [];
   return {
-    room: { ...row, candidateDates: [...row.candidateDates].sort() },
+    room,
     participants,
     me,
+    myAvailability,
   };
 }

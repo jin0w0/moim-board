@@ -6,6 +6,7 @@ import { getMoimBoard } from "@/lib/server/board";
 import { readSessionCookie } from "@/lib/server/session";
 import { CopyLinkButton } from "./copy-link-button";
 import { EntryPanel } from "./entry-panel";
+import { MyAvailabilityGrid } from "./my-availability-grid";
 
 export default function RoomPage({ params }: PageProps<"/room/[roomId]">) {
   return (
@@ -44,6 +45,14 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
         </dl>
       </header>
       <EntryPanel roomId={room.id} me={me} />
+      {me && (
+        <MyAvailabilityGrid
+          key={me.id}
+          roomId={room.id}
+          range={room}
+          initial={view.myAvailability}
+        />
+      )}
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">참여자 {participants.length}명</h2>
         {participants.length === 0 ? (
