@@ -179,7 +179,7 @@
 * 되돌리기 어려운 결정 두 가지를 ADR로 남겼습니다.
   * [ADR 0001](docs/adr/0001-room-scoped-identity-without-accounts.md): 계정 없이 방 단위 신원을 쓴다
   * [ADR 0002](docs/adr/0002-all-participants-have-equal-authority.md): 방장 없이 모든 참여자가 같은 권한을 가진다
-* 처음에는 계층별 티켓 11개를 만들었다가 세로 슬라이스 티켓 11개로 다시 썼습니다([.scratch/mvp/issues/](.scratch/mvp/issues/)).
+* 처음 만든 티켓 11개에는 설정만 하는 티켓과 계산 로직만 만드는 티켓이 섞여 있었습니다. 이를 세로 슬라이스 티켓 11개로 다시 썼습니다([.scratch/mvp/issues/](.scratch/mvp/issues/)).
   * 첫 배포를 02번 티켓으로 앞당겨, 이후 모든 기능을 배포 환경에서 확인할 수 있게 했습니다.
 
 ### 결과
