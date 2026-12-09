@@ -5,7 +5,9 @@ type Context = RouteContext<"/api/rooms/[roomId]/session">;
 
 // POST /api/rooms/:roomId/session: Entry with { nickname, pin }.
 // 201 created / 200 entered { participant } + session cookie;
-// 400 { errors } | 401 { error: "wrong_pin" } | 404 { error: "room_not_found" }.
+// 400 { errors } | 401 { error: "wrong_pin", remainingAttempts }
+// | 404 { error: "room_not_found" } | 409 { error: "room_full" }
+// | 429 { error: "locked", lockedUntil (ISO) } with Retry-After (seconds).
 export async function POST(request: Request, ctx: Context) {
   const { roomId } = await ctx.params;
   let body: unknown;
@@ -28,7 +30,19 @@ export async function POST(request: Request, ctx: Context) {
     case "room_not_found":
       return Response.json({ error: "room_not_found" }, { status: 404 });
     case "wrong_pin":
-      return Response.json({ error: "wrong_pin" }, { status: 401 });
+      return Response.json(
+        { error: "wrong_pin", remainingAttempts: result.remainingAttempts },
+        { status: 401 },
+      );
+    case "locked": {
+      const retryAfter = Math.max(1, Math.ceil((result.lockedUntil.getTime() - Date.now()) / 1000));
+      return Response.json(
+        { error: "locked", lockedUntil: result.lockedUntil.toISOString() },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } },
+      );
+    }
+    case "room_full":
+      return Response.json({ error: "room_full" }, { status: 409 });
   }
 }
 

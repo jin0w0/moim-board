@@ -237,3 +237,170 @@ describe("session", () => {
     }
   });
 });
+
+// Many sequential scrypt + PGlite round trips per test: allow for a busy machine.
+describe("entry protection", { timeout: 30_000 }, () => {
+  const SECOND = 1000;
+  const MINUTE = 60 * SECOND;
+
+  async function wrongPin(times: number, nickname = "민수") {
+    const results = [];
+    for (let i = 0; i < times; i++) {
+      results.push(await t.board.enter(roomId, { nickname, pin: "0000" }));
+    }
+    return results;
+  }
+
+  it("tells how many attempts remain on the 1st to 4th wrong PIN", async () => {
+    await enterOk("민수", "1234");
+    expect(await wrongPin(4)).toEqual([
+      { ok: false, status: "wrong_pin", remainingAttempts: 4 },
+      { ok: false, status: "wrong_pin", remainingAttempts: 3 },
+      { ok: false, status: "wrong_pin", remainingAttempts: 2 },
+      { ok: false, status: "wrong_pin", remainingAttempts: 1 },
+    ]);
+  });
+
+  it("locks for 5 minutes on the 5th wrong PIN, refusing even the right PIN", async () => {
+    await enterOk("민수", "1234");
+    const fifth = (await wrongPin(5))[4];
+    const lockedUntil = new Date("2026-03-02T10:05:00+09:00");
+    expect(fifth).toEqual({ ok: false, status: "locked", lockedUntil });
+
+    t.clock.advance(4 * MINUTE + 59 * SECOND);
+    expect(await t.board.enter(roomId, { nickname: "민수", pin: "1234" })).toEqual({
+      ok: false,
+      status: "locked",
+      lockedUntil,
+    });
+    expect(await t.board.enter(roomId, { nickname: "민수", pin: "0000" })).toEqual({
+      ok: false,
+      status: "locked",
+      lockedUntil,
+    });
+  });
+
+  it("lets the participant in again once the lock has passed", async () => {
+    const first = await enterOk("민수", "1234");
+    await wrongPin(5);
+    t.clock.advance(5 * MINUTE + SECOND);
+    expect(await t.board.enter(roomId, { nickname: "민수", pin: "1234" })).toMatchObject({
+      ok: true,
+      status: "entered",
+      participant: first.participant,
+    });
+  });
+
+  it("gives a fresh 5 attempts after the lock has passed", async () => {
+    await enterOk("민수", "1234");
+    await wrongPin(5);
+    t.clock.advance(5 * MINUTE + SECOND);
+    expect(await wrongPin(1)).toEqual([{ ok: false, status: "wrong_pin", remainingAttempts: 4 }]);
+  });
+
+  it("starts counting afresh after a successful entry", async () => {
+    await enterOk("민수", "1234");
+    await wrongPin(4);
+    await enterOk("민수", "1234");
+    expect(await wrongPin(4)).toContainEqual({
+      ok: false,
+      status: "wrong_pin",
+      remainingAttempts: 1,
+    });
+    expect(await enterOk("민수", "1234")).toMatchObject({ status: "entered" });
+  });
+
+  it("counts concurrent wrong PINs exactly once each", async () => {
+    await enterOk("민수", "1234");
+    const results = await Promise.all(
+      Array.from({ length: 7 }, () => t.board.enter(roomId, { nickname: "민수", pin: "0000" })),
+    );
+    const remaining = results
+      .flatMap((r) => (r.ok === false && r.status === "wrong_pin" ? [r.remainingAttempts] : []))
+      .sort();
+    expect(remaining).toEqual([1, 2, 3, 4]);
+    const lockedUntil = new Date("2026-03-02T10:05:00+09:00");
+    expect(results.filter((r) => r.ok === false && r.status === "locked")).toEqual(
+      Array(3).fill({ ok: false, status: "locked", lockedUntil }),
+    );
+    expect(await t.board.enter(roomId, { nickname: "민수", pin: "1234" })).toMatchObject({
+      status: "locked",
+    });
+  });
+
+  describe("room capacity", () => {
+    async function fillRoom(count: number) {
+      for (let i = 1; i <= count; i++) {
+        await enterOk(`참여자${i}`, "1234");
+        t.clock.advance(SECOND);
+      }
+    }
+
+    it("refuses a new nickname in a room of 30, but lets existing ones in", async () => {
+      await fillRoom(30);
+      expect(await t.board.enter(roomId, { nickname: "새사람", pin: "1234" })).toEqual({
+        ok: false,
+        status: "room_full",
+      });
+      expect(await t.board.enter(roomId, { nickname: "참여자7", pin: "1234" })).toMatchObject({
+        ok: true,
+        status: "entered",
+      });
+      expect((await t.board.getRoomView(roomId))?.participants).toHaveLength(30);
+    });
+
+    it("still reports a wrong PIN for an existing nickname in a full room", async () => {
+      await fillRoom(30);
+      expect(await t.board.enter(roomId, { nickname: "참여자7", pin: "0000" })).toEqual({
+        ok: false,
+        status: "wrong_pin",
+        remainingAttempts: 4,
+      });
+    });
+
+    it("never lets concurrent new nicknames push the room past 30", async () => {
+      await fillRoom(28);
+      const results = await Promise.all(
+        ["가", "나", "다", "라"].map((nickname) => t.board.enter(roomId, { nickname, pin: "1234" })),
+      );
+      expect(results.filter((r) => r.ok)).toHaveLength(2);
+      expect(results.filter((r) => !r.ok)).toEqual(Array(2).fill({ ok: false, status: "room_full" }));
+      expect((await t.board.getRoomView(roomId))?.participants).toHaveLength(30);
+    });
+  });
+
+  describe("concurrent entry with the same new nickname", () => {
+    it("creates one participant; a different PIN is judged a wrong PIN", async () => {
+      const results = await Promise.all([
+        t.board.enter(roomId, { nickname: "민수", pin: "1234" }),
+        t.board.enter(roomId, { nickname: "민수", pin: "5678" }),
+      ]);
+      const created = results.filter((r) => r.ok);
+      expect(created).toEqual([expect.objectContaining({ ok: true, status: "created" })]);
+      expect(results.filter((r) => !r.ok)).toEqual([
+        { ok: false, status: "wrong_pin", remainingAttempts: 4 },
+      ]);
+      const view = await t.board.getRoomView(roomId);
+      expect(view?.participants).toEqual([created[0].ok && created[0].participant]);
+    });
+
+    it("lets the same PIN in as that one participant", async () => {
+      const [a, b] = await Promise.all([
+        t.board.enter(roomId, { nickname: "민수", pin: "1234" }),
+        t.board.enter(roomId, { nickname: "민수", pin: "1234" }),
+      ]);
+      expect([a.ok && a.status, b.ok && b.status].sort()).toEqual(["created", "entered"]);
+      expect(a.ok && a.participant).toEqual(b.ok && b.participant);
+      expect((await t.board.getRoomView(roomId))?.participants).toHaveLength(1);
+    });
+  });
+
+  it("does not lock other participants", async () => {
+    await enterOk("민수", "1234");
+    await enterOk("지연", "5678");
+    await wrongPin(5);
+    expect(await t.board.enter(roomId, { nickname: "지연", pin: "5678" })).toMatchObject({
+      ok: true,
+    });
+  });
+});

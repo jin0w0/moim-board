@@ -3,7 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { Participant } from "@/lib/moim";
+import { formatKstTime } from "@/lib/moim/format";
 import {
+  LOCK_MINUTES,
+  MAX_FAILED_ATTEMPTS,
+  MAX_PARTICIPANTS,
   NICKNAME_MAX,
   PIN_LENGTH,
   validateEntry,
@@ -49,8 +53,7 @@ export function EntryPanel({ roomId, me }: { roomId: string; me: Participant | n
       } else {
         const data = await response.json().catch(() => ({}));
         if (data.errors) setErrors(data.errors);
-        else if (data.error === "wrong_pin") setMessage("PIN이 맞지 않습니다.");
-        else setMessage("입장하지 못했습니다. 다시 시도해 주세요.");
+        else setMessage(entryErrorMessage(data));
       }
     } catch {
       setMessage("입장하지 못했습니다. 다시 시도해 주세요.");
@@ -152,6 +155,28 @@ export function EntryPanel({ roomId, me }: { roomId: string; me: Participant | n
       )}
     </section>
   );
+}
+
+/** The message for a refused entry response body from the session route. */
+function entryErrorMessage(data: {
+  error?: string;
+  remainingAttempts?: number;
+  lockedUntil?: string;
+}): string {
+  switch (data.error) {
+    case "wrong_pin":
+      return typeof data.remainingAttempts === "number"
+        ? `PIN이 맞지 않습니다. ${data.remainingAttempts}번 더 틀리면 ${LOCK_MINUTES}분 동안 입장이 잠깁니다.`
+        : "PIN이 맞지 않습니다.";
+    case "locked":
+      return data.lockedUntil
+        ? `PIN을 ${MAX_FAILED_ATTEMPTS}번 틀려 입장이 잠겼습니다. ${formatKstTime(data.lockedUntil)} 이후에 다시 시도해 주세요.`
+        : `PIN을 ${MAX_FAILED_ATTEMPTS}번 틀려 입장이 잠겼습니다. 잠시 후 다시 시도해 주세요.`;
+    case "room_full":
+      return `방이 가득 찼습니다. 한 방에는 ${MAX_PARTICIPANTS}명까지 입장할 수 있습니다.`;
+    default:
+      return "입장하지 못했습니다. 다시 시도해 주세요.";
+  }
 }
 
 const inputClass =

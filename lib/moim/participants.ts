@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
-import { participants } from "@/lib/db/schema";
+import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { participants, rooms } from "@/lib/db/schema";
 import type { Deps } from "./context";
 import { hashPin, readSessionToken, signSessionToken, verifyPin } from "./credentials";
 import { roomExists } from "./rooms";
-import { validateEntry, type EntryField, type FieldErrors } from "./validation";
+import {
+  LOCK_MINUTES,
+  MAX_FAILED_ATTEMPTS,
+  MAX_PARTICIPANTS,
+  validateEntry,
+  type EntryField,
+  type FieldErrors,
+} from "./validation";
 
 export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,8 +20,9 @@ export const UUID_PATTERN =
 export type Participant = { id: string; nickname: string };
 
 /**
- * Outcome of an entry attempt. Ticket 04 extends this union (remaining
- * attempts on `wrong_pin`, plus `locked` and `room_full`).
+ * Outcome of an entry attempt. `wrong_pin` tells how many attempts remain
+ * before the lock; `locked` refuses any PIN until `lockedUntil`; `room_full`
+ * refuses a new nickname (existing Participants can still enter).
  */
 export type EntryResult =
   | {
@@ -25,7 +33,11 @@ export type EntryResult =
     }
   | { ok: false; status: "invalid"; errors: FieldErrors<EntryField> }
   | { ok: false; status: "room_not_found" }
-  | { ok: false; status: "wrong_pin" };
+  | { ok: false; status: "wrong_pin"; remainingAttempts: number }
+  | { ok: false; status: "locked"; lockedUntil: Date }
+  | { ok: false; status: "room_full" };
+
+const LOCK_MS = LOCK_MINUTES * 60 * 1000;
 
 type ParticipantRow = typeof participants.$inferSelect;
 
@@ -48,7 +60,10 @@ function entered(
 
 /**
  * Entry: an unused nickname creates a new Participant with that PIN; a used
- * one enters as that Participant only when the PIN matches.
+ * one enters as that Participant only when the PIN matches. Protected per
+ * ADR 0001: 5 consecutive wrong PINs lock the Participant for 5 minutes, and
+ * a Room of 30 refuses new nicknames. When two people enter with the same
+ * new nickname at once, one creates it and the other is judged by PIN.
  */
 export async function enter(
   deps: Deps,
@@ -60,27 +75,111 @@ export async function enter(
   const { nickname, pin } = validated.value;
   if (!(await roomExists(deps, roomId))) return { ok: false, status: "room_not_found" };
 
-  const [existing] = await deps.db
-    .select()
-    .from(participants)
-    .where(and(eq(participants.roomId, roomId), eq(participants.nickname, nickname)));
+  const byNickname = and(eq(participants.roomId, roomId), eq(participants.nickname, nickname));
+  const [existing] = await deps.db.select().from(participants).where(byNickname);
+  if (existing) return enterExisting(deps, existing, pin);
 
-  if (existing) {
-    if (!(await verifyPin(pin, existing.pinHash))) return { ok: false, status: "wrong_pin" };
-    return entered(deps, "entered", existing);
+  const pinHash = await hashPin(pin);
+  const outcome = await deps.db.transaction(async (tx) => {
+    // Lock the room row so concurrent new nicknames are counted one at a time.
+    await tx.select({ id: rooms.id }).from(rooms).where(eq(rooms.id, roomId)).for("update");
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(participants)
+      .where(eq(participants.roomId, roomId));
+    if (count >= MAX_PARTICIPANTS) {
+      // A concurrent entry may have just taken this nickname: judge by PIN then.
+      const [taken] = await tx.select().from(participants).where(byNickname);
+      return taken ? { kind: "existing" as const, row: taken } : { kind: "room_full" as const };
+    }
+    const [created] = await tx
+      .insert(participants)
+      .values({ id: randomUUID(), roomId, nickname, pinHash, createdAt: deps.clock() })
+      .onConflictDoNothing()
+      .returning();
+    if (created) return { kind: "created" as const, row: created };
+    const [taken] = await tx.select().from(participants).where(byNickname);
+    return { kind: "existing" as const, row: taken };
+  });
+
+  switch (outcome.kind) {
+    case "room_full":
+      return { ok: false, status: "room_full" };
+    case "created":
+      return entered(deps, "created", outcome.row);
+    case "existing":
+      return enterExisting(deps, outcome.row, pin);
   }
+}
 
-  const [created] = await deps.db
-    .insert(participants)
-    .values({
-      id: randomUUID(),
-      roomId,
-      nickname,
-      pinHash: await hashPin(pin),
-      createdAt: deps.clock(),
-    })
+/**
+ * PIN check for an existing Participant. A lock refuses even the right PIN;
+ * the lock is re-checked by the conditional UPDATEs, so a lock set by a
+ * concurrent request after `row` was read still wins.
+ */
+async function enterExisting(
+  deps: Deps,
+  row: ParticipantRow,
+  pin: string,
+): Promise<EntryResult> {
+  const now = deps.clock();
+  if (row.lockedUntil && row.lockedUntil > now) return locked(row.lockedUntil);
+  if (!(await verifyPin(pin, row.pinHash))) return recordFailure(deps, row.id, now);
+
+  const [reset] = await deps.db
+    .update(participants)
+    .set({ failedAttempts: 0, lockedUntil: null })
+    .where(and(eq(participants.id, row.id), notLocked(now)))
     .returning();
-  return entered(deps, "created", created);
+  if (!reset) return currentLock(deps, row.id);
+  return entered(deps, "entered", reset);
+}
+
+function locked(lockedUntil: Date): EntryResult {
+  return { ok: false, status: "locked", lockedUntil };
+}
+
+/** No lock, or one that has passed at `now`. */
+function notLocked(now: Date) {
+  return or(isNull(participants.lockedUntil), lte(participants.lockedUntil, now));
+}
+
+/**
+ * Counts one failed attempt in a single UPDATE, so concurrent wrong PINs
+ * each see their own count. The attempt that reaches the limit sets the lock
+ * and starts the count afresh for after it; attempts against a live lock
+ * change nothing and report the lock.
+ */
+async function recordFailure(deps: Deps, participantId: string, now: Date): Promise<EntryResult> {
+  const until = new Date(now.getTime() + LOCK_MS).toISOString();
+  const reachesLimit = sql`${participants.failedAttempts} + 1 >= ${MAX_FAILED_ATTEMPTS}`;
+  const [row] = await deps.db
+    .update(participants)
+    .set({
+      failedAttempts: sql`case when ${reachesLimit} then 0 else ${participants.failedAttempts} + 1 end`,
+      lockedUntil: sql`case when ${reachesLimit} then ${until}::timestamptz else null end`,
+    })
+    .where(and(eq(participants.id, participantId), notLocked(now)))
+    .returning({
+      failedAttempts: participants.failedAttempts,
+      lockedUntil: participants.lockedUntil,
+    });
+  if (!row) return currentLock(deps, participantId);
+  if (row.lockedUntil) return locked(row.lockedUntil);
+  return {
+    ok: false,
+    status: "wrong_pin",
+    remainingAttempts: MAX_FAILED_ATTEMPTS - row.failedAttempts,
+  };
+}
+
+/** Re-reads the lock a concurrent request set. */
+async function currentLock(deps: Deps, participantId: string): Promise<EntryResult> {
+  const [row] = await deps.db
+    .select({ lockedUntil: participants.lockedUntil })
+    .from(participants)
+    .where(eq(participants.id, participantId));
+  return locked(row.lockedUntil ?? deps.clock());
 }
 
 /**
