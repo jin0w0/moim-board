@@ -100,6 +100,12 @@ export function validateCreateRoom(
 
 export const NICKNAME_MAX = 12;
 export const PIN_LENGTH = 4;
+/** Consecutive wrong PINs (per Participant) that lock entry (ADR 0001). */
+export const MAX_FAILED_ATTEMPTS = 5;
+/** How long an entry lock lasts (ADR 0001). */
+export const LOCK_MINUTES = 5;
+/** Most Participants a Room can have; existing ones can always re-enter. */
+export const MAX_PARTICIPANTS = 30;
 const PIN_PATTERN = /^[0-9]{4}$/;
 
 export type EntryInput = { nickname: string; pin: string };

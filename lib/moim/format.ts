@@ -17,3 +17,15 @@ export function formatCandidateDate(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEKDAYS[d.getUTCDay()]})`;
 }
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MINUTES = 24 * 60;
+
+/**
+ * "HH:MM" in KST for an instant, rounded up to the minute so that the time
+ * shown is never before it (e.g. when an entry lock ends).
+ */
+export function formatKstTime(instant: Date | string): string {
+  const minutes = Math.ceil((new Date(instant).getTime() + KST_OFFSET_MS) / 60_000);
+  return formatMinute(minutes % DAY_MINUTES);
+}
