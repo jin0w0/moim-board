@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { Participant, Task } from "@/lib/moim";
+import { TaskActions } from "./task-actions";
 import { TaskForm } from "./task-form";
 import { TaskListItem } from "./task-list-item";
 
 /**
  * The task board at the bottom of the room page. Everyone (Participants and
- * Viewers) sees the Task list; only a Participant sees the create form.
+ * Viewers) sees the Task list; only a Participant sees the create form and
+ * the per-row status / delete buttons.
  * The room view is reloaded when the window regains focus.
  */
 export function TaskBoard({
@@ -37,7 +39,9 @@ export function TaskBoard({
       ) : (
         <ul className="flex flex-col gap-2">
           {tasks.map((task) => (
-            <TaskListItem key={task.id} task={task} />
+            <TaskListItem key={task.id} task={task}>
+              {me && <TaskActions roomId={roomId} task={task} />}
+            </TaskListItem>
           ))}
         </ul>
       )}

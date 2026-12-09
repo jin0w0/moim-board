@@ -227,3 +227,177 @@ describe("overdue tasks in the room view", () => {
     expect((await t.board.getRoomView(roomId))?.tasks[0].overdue).toBe(true);
   });
 });
+
+/** Creates a task assigned to `who` and returns its ID. */
+async function createTaskOk(who: Awaited<ReturnType<typeof enterOk>>, content = "자료 조사") {
+  const result = await t.board.createTask(roomId, who.sessionToken, {
+    content,
+    assigneeId: who.participant.id,
+  });
+  if (!result.ok) throw new Error(`createTask failed: ${JSON.stringify(result)}`);
+  return result.task.id;
+}
+
+describe("setTaskStatus", () => {
+  it("writes the target status, and done can go back to todo", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    const statusInView = async () => (await t.board.getRoomView(roomId))?.tasks[0].status;
+
+    for (const status of ["doing", "done", "todo"] as const) {
+      const result = await t.board.setTaskStatus(roomId, minsu.sessionToken, taskId, status);
+      expect(result).toEqual({ ok: true, task: expect.objectContaining({ id: taskId, status }) });
+      expect(await statusInView()).toBe(status);
+    }
+  });
+
+  it("keeps the last value when two participants write the same task", async () => {
+    const minsu = await enterOk("민수");
+    const jiyoung = await enterOk("지영");
+    const taskId = await createTaskOk(minsu);
+
+    await t.board.setTaskStatus(roomId, minsu.sessionToken, taskId, "doing");
+    await t.board.setTaskStatus(roomId, jiyoung.sessionToken, taskId, "done");
+
+    expect((await t.board.getRoomView(roomId))?.tasks[0].status).toBe("done");
+  });
+
+  it("reports a missing task, or one in another room, as task_not_found", async () => {
+    const minsu = await enterOk("민수");
+    await createTaskOk(minsu);
+    const otherRoom = await newRoom();
+    const outsider = await enterOk("외부인", "1234", otherRoom);
+    const otherTask = await t.board.createTask(otherRoom, outsider.sessionToken, {
+      content: "남의 할 일",
+      assigneeId: outsider.participant.id,
+    });
+    if (!otherTask.ok) throw new Error("setup");
+
+    for (const taskId of [
+      "00000000-0000-4000-8000-000000000000",
+      "not-a-uuid",
+      otherTask.task.id,
+    ]) {
+      expect(await t.board.setTaskStatus(roomId, minsu.sessionToken, taskId, "done")).toEqual({
+        ok: false,
+        status: "task_not_found",
+      });
+    }
+    const otherView = await t.board.getRoomView(otherRoom);
+    expect(otherView?.tasks[0].status).toBe("todo");
+  });
+
+  it("rejects a Viewer (no token, forged token, or another room's session)", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    const otherRoom = await newRoom();
+    const outsider = await enterOk("외부인", "1234", otherRoom);
+
+    for (const token of [undefined, "forged.token", outsider.sessionToken]) {
+      expect(await t.board.setTaskStatus(roomId, token, taskId, "done")).toEqual({
+        ok: false,
+        status: "viewer",
+      });
+    }
+    expect((await t.board.getRoomView(roomId))?.tasks[0].status).toBe("todo");
+  });
+
+  it("rejects a value that is not a TaskStatus", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    for (const status of ["finished", "", null, 2]) {
+      expect(await t.board.setTaskStatus(roomId, minsu.sessionToken, taskId, status)).toEqual({
+        ok: false,
+        status: "invalid",
+      });
+    }
+    expect((await t.board.getRoomView(roomId))?.tasks[0].status).toBe("todo");
+  });
+
+  it("reports a missing room", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    expect(
+      await t.board.setTaskStatus("ZZZZZZZZZZ", minsu.sessionToken, taskId, "done"),
+    ).toEqual({ ok: false, status: "room_not_found" });
+  });
+
+  it("clears the overdue flag when a past-due task is done, and restores it when reopened", async () => {
+    // Clock: 2026-03-02 10:00 KST; due 2026-03-01 is in the past.
+    const minsu = await enterOk("민수");
+    const result = await t.board.createTask(roomId, minsu.sessionToken, {
+      content: "지난 마감",
+      assigneeId: minsu.participant.id,
+      dueDate: "2026-03-01",
+    });
+    if (!result.ok) throw new Error("setup");
+    const overdue = async () => (await t.board.getRoomView(roomId))?.tasks[0].overdue;
+    expect(await overdue()).toBe(true);
+
+    await t.board.setTaskStatus(roomId, minsu.sessionToken, result.task.id, "done");
+    expect(await overdue()).toBe(false);
+
+    await t.board.setTaskStatus(roomId, minsu.sessionToken, result.task.id, "doing");
+    expect(await overdue()).toBe(true);
+  });
+});
+
+describe("deleteTask", () => {
+  it("removes the task from the list, whoever the assignee is", async () => {
+    const minsu = await enterOk("민수");
+    const jiyoung = await enterOk("지영");
+    const first = await createTaskOk(minsu, "첫째");
+    t.clock.advance(1000);
+    await createTaskOk(minsu, "둘째");
+
+    expect(await t.board.deleteTask(roomId, jiyoung.sessionToken, first)).toEqual({ ok: true });
+
+    const view = await t.board.getRoomView(roomId);
+    expect(view?.tasks.map((task) => task.content)).toEqual(["둘째"]);
+  });
+
+  it("reports an already deleted, missing, or other room's task as task_not_found", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    const otherRoom = await newRoom();
+    const outsider = await enterOk("외부인", "1234", otherRoom);
+    const otherTask = await t.board.createTask(otherRoom, outsider.sessionToken, {
+      content: "남의 할 일",
+      assigneeId: outsider.participant.id,
+    });
+    if (!otherTask.ok) throw new Error("setup");
+
+    expect(await t.board.deleteTask(roomId, minsu.sessionToken, taskId)).toEqual({ ok: true });
+    for (const id of [taskId, "not-a-uuid", otherTask.task.id]) {
+      expect(await t.board.deleteTask(roomId, minsu.sessionToken, id)).toEqual({
+        ok: false,
+        status: "task_not_found",
+      });
+    }
+    expect((await t.board.getRoomView(otherRoom))?.tasks).toHaveLength(1);
+  });
+
+  it("rejects a Viewer (no token, forged token, or another room's session)", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    const otherRoom = await newRoom();
+    const outsider = await enterOk("외부인", "1234", otherRoom);
+
+    for (const token of [undefined, "forged.token", outsider.sessionToken]) {
+      expect(await t.board.deleteTask(roomId, token, taskId)).toEqual({
+        ok: false,
+        status: "viewer",
+      });
+    }
+    expect((await t.board.getRoomView(roomId))?.tasks).toHaveLength(1);
+  });
+
+  it("reports a missing room", async () => {
+    const minsu = await enterOk("민수");
+    const taskId = await createTaskOk(minsu);
+    expect(await t.board.deleteTask("ZZZZZZZZZZ", minsu.sessionToken, taskId)).toEqual({
+      ok: false,
+      status: "room_not_found",
+    });
+  });
+});
