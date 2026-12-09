@@ -239,4 +239,4 @@ Status: ready-for-agent
 - **용어:** 코드의 이름은 GLOSSARY의 영문 용어(Room, CandidateDate, TimeRange, Participant, Entry, Viewer, Slot, Availability, Heatmap, BestWindow, Task, Assignee, TaskStatus)를 따르고, _Avoid_ 목록의 말은 쓰지 않습니다.
 - **할 일 정렬:** 등록순은 그릴링에서 명시적으로 정하지 않고 기본값으로 둔 것입니다.
 - **배포:** Vercel과 Neon 프로덕션 설정, 환경변수(`DATABASE_URL`, `SESSION_SECRET`), PRD 7절 URL 기입은 계정 작업이 필요해 사람이 직접 진행합니다.
-- **이전 이슈:** 이전에 만든 `issues/` 아래 이슈 11개는 이 spec 이전 버전 기준입니다. `/to-tickets`로 다시 만들면서 교체합니다.
+- **티켓:** 구현 티켓은 `issues/` 아래 01~11에 있습니다(세로 슬라이스, 선행 관계는 각 파일의 Blocked by 참고).
