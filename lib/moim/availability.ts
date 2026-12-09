@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { availabilities } from "@/lib/db/schema";
+import { availabilities, participants } from "@/lib/db/schema";
 import type { Deps } from "./context";
 import { checkSession } from "./participants";
 import { findRoom } from "./rooms";
@@ -46,4 +46,13 @@ export async function listAvailability(deps: Deps, participantId: string): Promi
     .from(availabilities)
     .where(eq(availabilities.participantId, participantId))
     .orderBy(asc(availabilities.date), asc(availabilities.startMinute));
+}
+
+/** Every Participant's saved Slots in a room (one entry per Participant per Slot). */
+export async function listRoomAvailability(deps: Deps, roomId: string): Promise<Slot[]> {
+  return deps.db
+    .select({ date: availabilities.date, startMinute: availabilities.startMinute })
+    .from(availabilities)
+    .innerJoin(participants, eq(availabilities.participantId, participants.id))
+    .where(eq(participants.roomId, roomId));
 }

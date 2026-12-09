@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { formatCandidateDate, formatMinute } from "@/lib/moim/format";
 import { getMoimBoard } from "@/lib/server/board";
 import { readSessionCookie } from "@/lib/server/session";
+import { BestWindowsPanel } from "./best-windows-panel";
 import { CopyLinkButton } from "./copy-link-button";
 import { EntryPanel } from "./entry-panel";
 import { MyAvailabilityGrid } from "./my-availability-grid";
@@ -54,6 +55,7 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
           initial={view.myAvailability}
         />
       )}
+      <BestWindowsPanel windows={view.bestWindows} participantCount={participants.length} />
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">참여자 {participants.length}명</h2>
         {participants.length === 0 ? (
