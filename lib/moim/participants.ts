@@ -3,7 +3,8 @@ import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { participants, rooms } from "@/lib/db/schema";
 import type { Deps } from "./context";
 import { hashPin, readSessionToken, signSessionToken, verifyPin } from "./credentials";
-import { roomExists } from "./rooms";
+import { isUuid } from "./ids";
+import { findRoom } from "./rooms";
 import {
   LOCK_MINUTES,
   MAX_FAILED_ATTEMPTS,
@@ -12,9 +13,6 @@ import {
   type EntryField,
   type FieldErrors,
 } from "./validation";
-
-export const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A Participant as every response shows it. Never carries the PIN hash. */
 export type Participant = { id: string; nickname: string };
@@ -46,7 +44,7 @@ function toParticipant(row: Pick<ParticipantRow, "id" | "nickname">): Participan
   return { id: row.id, nickname: row.nickname };
 }
 
-function entered(
+function entrySuccess(
   deps: Deps,
   status: "created" | "entered",
   row: ParticipantRow,
@@ -74,7 +72,7 @@ export async function enter(
   const validated = validateEntry(input);
   if (!validated.ok) return { ok: false, status: "invalid", errors: validated.errors };
   const { nickname, pin } = validated.value;
-  if (!(await roomExists(deps, roomId))) return { ok: false, status: "room_not_found" };
+  if (!(await findRoom(deps, roomId))) return { ok: false, status: "room_not_found" };
 
   const byNickname = and(eq(participants.roomId, roomId), eq(participants.nickname, nickname));
   const [existing] = await deps.db.select().from(participants).where(byNickname);
@@ -107,7 +105,7 @@ export async function enter(
     case "room_full":
       return { ok: false, status: "room_full" };
     case "created":
-      return entered(deps, "created", outcome.row);
+      return entrySuccess(deps, "created", outcome.row);
     case "existing":
       return enterExisting(deps, outcome.row, pin);
   }
@@ -133,7 +131,7 @@ async function enterExisting(
     .where(and(eq(participants.id, row.id), notLocked(now)))
     .returning();
   if (!reset) return currentLock(deps, row.id);
-  return entered(deps, "entered", reset);
+  return entrySuccess(deps, "entered", reset);
 }
 
 function locked(lockedUntil: Date, now: Date): EntryResult {
@@ -197,7 +195,7 @@ export async function checkSession(
 ): Promise<Participant | null> {
   if (!sessionToken) return null;
   const participantId = readSessionToken(sessionToken, deps.sessionSecret);
-  if (!participantId || !UUID_PATTERN.test(participantId)) return null;
+  if (!participantId || !isUuid(participantId)) return null;
   const [row] = await deps.db
     .select({ id: participants.id, nickname: participants.nickname })
     .from(participants)

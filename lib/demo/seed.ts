@@ -4,8 +4,9 @@
  * and PIN hashing. `scripts/seed-demo.ts` runs it against the production DB.
  */
 import { randomInt } from "node:crypto";
-import type { Clock, MoimBoard, Slot, TaskStatus } from "@/lib/moim";
-import { kstToday, PIN_LENGTH, SLOT_MINUTES } from "@/lib/moim/validation";
+import type { Clock, MoimBoard, TaskStatus } from "@/lib/moim";
+import { slotStartMinutes } from "@/lib/moim/slots";
+import { kstToday, PIN_LENGTH } from "@/lib/moim/validation";
 
 const DAYS = 5;
 const START_MINUTE = 10 * 60;
@@ -18,7 +19,7 @@ type Range = [day: number, from: number, to: number];
  * Overlaps are chosen so the Top 3 is meaningful: all five on day 1
  * 19:00–20:30, four on day 3 11:00–12:00, and smaller groups elsewhere.
  */
-const PARTICIPANTS: { nickname: string; ranges: Range[] }[] = [
+const DEMO_PARTICIPANTS: { nickname: string; ranges: Range[] }[] = [
   { nickname: "민수", ranges: [[0, 14, 18], [1, 18, 22], [3, 10, 13]] },
   { nickname: "지은", ranges: [[1, 17, 21], [3, 10, 12], [4, 13, 17]] },
   { nickname: "현우", ranges: [[0, 15, 19], [1, 19, 22], [3, 11, 14]] },
@@ -58,21 +59,26 @@ export async function seedDemoRoom(board: MoimBoard, clock: Clock): Promise<Seed
   if (!created.ok) throw new Error(`createRoom failed: ${JSON.stringify(created.errors)}`);
   const { roomId } = created;
 
-  const members = new Map<string, { id: string; token: string; pin: string }>();
-  for (const { nickname, ranges } of PARTICIPANTS) {
+  const participants = new Map<string, { id: string; token: string; pin: string }>();
+  for (const { nickname, ranges } of DEMO_PARTICIPANTS) {
     const pin = randomPin();
     const entry = await board.enter(roomId, { nickname, pin });
     if (!entry.ok) throw new Error(`enter ${nickname} failed: ${JSON.stringify(entry)}`);
-    members.set(nickname, { id: entry.participant.id, token: entry.sessionToken, pin });
+    participants.set(nickname, { id: entry.participant.id, token: entry.sessionToken, pin });
 
-    const slots = ranges.flatMap(([day, from, to]) => slotsBetween(dayAt(day), from, to));
+    const slots = ranges.flatMap(([day, from, to]) =>
+      slotStartMinutes({ startMinute: from * 60, endMinute: to * 60 }).map((startMinute) => ({
+        date: dayAt(day),
+        startMinute,
+      })),
+    );
     const saved = await board.saveAvailability(roomId, entry.sessionToken, slots);
     if (!saved.ok) throw new Error(`saveAvailability ${nickname} failed: ${saved.status}`);
   }
 
-  const [, organizer] = [...members.entries()][0];
+  const [, organizer] = [...participants.entries()][0];
   for (const task of TASKS) {
-    const assignee = members.get(task.assignee);
+    const assignee = participants.get(task.assignee);
     if (!assignee) throw new Error(`unknown assignee ${task.assignee}`);
     const created = await board.createTask(roomId, organizer.token, {
       content: task.content,
@@ -94,7 +100,7 @@ export async function seedDemoRoom(board: MoimBoard, clock: Clock): Promise<Seed
   return {
     roomId,
     path: `/room/${roomId}`,
-    participants: [...members].map(([nickname, { pin }]) => ({ nickname, pin })),
+    participants: [...participants].map(([nickname, { pin }]) => ({ nickname, pin })),
   };
 }
 
@@ -106,12 +112,4 @@ function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
-}
-
-function slotsBetween(date: string, fromHour: number, toHour: number): Slot[] {
-  const slots: Slot[] = [];
-  for (let m = fromHour * 60; m < toHour * 60; m += SLOT_MINUTES) {
-    slots.push({ date, startMinute: m });
-  }
-  return slots;
 }

@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, type SQL } from "drizzle-orm";
 import { participants, tasks } from "@/lib/db/schema";
 import type { Deps } from "./context";
-import { checkSession, UUID_PATTERN, type Participant } from "./participants";
-import { roomExists } from "./rooms";
+import { isUuid } from "./ids";
+import { checkSession, type Participant } from "./participants";
+import { findRoom } from "./rooms";
 import {
   isTaskStatus,
   kstToday,
@@ -53,7 +54,7 @@ export async function createTask(
   if (!validated.ok) return { ok: false, status: "invalid", errors: validated.errors };
 
   const { content, assigneeId, dueDate } = validated.value;
-  const [assignee] = UUID_PATTERN.test(assigneeId)
+  const [assignee] = isUuid(assigneeId)
     ? await deps.db
         .select({ id: participants.id, nickname: participants.nickname })
         .from(participants)
@@ -81,17 +82,7 @@ export async function createTask(
       updatedAt: now,
     })
     .returning();
-  return {
-    ok: true,
-    task: {
-      id: row.id,
-      content: row.content,
-      assignee,
-      dueDate: row.dueDate,
-      status: row.status,
-      overdue: isOverdue(row.dueDate, row.status, kstToday(now)),
-    },
-  };
+  return { ok: true, task: toTask({ ...row, assignee }, kstToday(now)) };
 }
 
 /** All Tasks of a room in creation order (oldest first), with overdue flags. */
@@ -106,8 +97,7 @@ async function selectTasks(deps: Deps, where: SQL | undefined): Promise<Task[]> 
     .select({
       id: tasks.id,
       content: tasks.content,
-      assigneeId: participants.id,
-      assigneeNickname: participants.nickname,
+      assignee: { id: participants.id, nickname: participants.nickname },
       dueDate: tasks.dueDate,
       status: tasks.status,
     })
@@ -115,14 +105,19 @@ async function selectTasks(deps: Deps, where: SQL | undefined): Promise<Task[]> 
     .innerJoin(participants, eq(tasks.assigneeId, participants.id))
     .where(where)
     .orderBy(asc(tasks.createdAt), asc(tasks.id));
-  return rows.map((r) => ({
-    id: r.id,
-    content: r.content,
-    assignee: { id: r.assigneeId, nickname: r.assigneeNickname },
-    dueDate: r.dueDate,
-    status: r.status,
-    overdue: isOverdue(r.dueDate, r.status, today),
-  }));
+  return rows.map((row) => toTask(row, today));
+}
+
+/** A stored Task with its Assignee, as the room view shows it on `today` (KST). */
+function toTask(row: Omit<Task, "overdue">, today: string): Task {
+  return {
+    id: row.id,
+    content: row.content,
+    assignee: { id: row.assignee.id, nickname: row.assignee.nickname },
+    dueDate: row.dueDate,
+    status: row.status,
+    overdue: isOverdue(row.dueDate, row.status, today),
+  };
 }
 
 export type SetTaskStatusResult =
@@ -149,7 +144,7 @@ async function denyTaskChange(
   roomId: string,
   sessionToken: string | undefined,
 ): Promise<{ ok: false; status: "room_not_found" | "viewer" } | null> {
-  if (!(await roomExists(deps, roomId))) return { ok: false, status: "room_not_found" };
+  if (!(await findRoom(deps, roomId))) return { ok: false, status: "room_not_found" };
   if (!(await checkSession(deps, roomId, sessionToken))) return { ok: false, status: "viewer" };
   return null;
 }
@@ -168,7 +163,7 @@ export async function setTaskStatus(
   const denied = await denyTaskChange(deps, roomId, sessionToken);
   if (denied) return denied;
   if (!isTaskStatus(status)) return { ok: false, status: "invalid" };
-  if (!UUID_PATTERN.test(taskId)) return { ok: false, status: "task_not_found" };
+  if (!isUuid(taskId)) return { ok: false, status: "task_not_found" };
   const [updated] = await deps.db
     .update(tasks)
     .set({ status, updatedAt: deps.clock() })
@@ -192,7 +187,7 @@ export async function deleteTask(
 ): Promise<DeleteTaskResult> {
   const denied = await denyTaskChange(deps, roomId, sessionToken);
   if (denied) return denied;
-  if (!UUID_PATTERN.test(taskId)) return { ok: false, status: "task_not_found" };
+  if (!isUuid(taskId)) return { ok: false, status: "task_not_found" };
   const [deleted] = await deps.db
     .delete(tasks)
     .where(taskInRoom(roomId, taskId))

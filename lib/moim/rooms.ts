@@ -68,16 +68,6 @@ export async function createRoom(
   return { ok: true, roomId: id };
 }
 
-/** Whether a room with this ID exists. */
-export async function roomExists(deps: Deps, roomId: string): Promise<boolean> {
-  if (!ROOM_ID_PATTERN.test(roomId)) return false;
-  const [row] = await deps.db
-    .select({ id: rooms.id })
-    .from(rooms)
-    .where(eq(rooms.id, roomId));
-  return row !== undefined;
-}
-
 /** The room with this ID (candidate dates ascending), or `null`. */
 export async function findRoom(deps: Deps, roomId: string): Promise<Room | null> {
   if (!ROOM_ID_PATTERN.test(roomId)) return null;
