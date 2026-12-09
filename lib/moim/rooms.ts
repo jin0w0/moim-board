@@ -3,6 +3,7 @@ import { customAlphabet } from "nanoid";
 import { rooms } from "@/lib/db/schema";
 import type { Deps } from "./context";
 import { checkSession, listParticipants, type Participant } from "./participants";
+import { listTasks, type Task } from "./tasks";
 import {
   kstToday,
   validateCreateRoom,
@@ -34,6 +35,8 @@ export type RoomView = {
   participants: Participant[];
   /** The Participant this session belongs to, or `null` for a Viewer. */
   me: Participant | null;
+  /** Every Task of the room, oldest first, with overdue flags. */
+  tasks: Task[];
 };
 
 export async function createRoom(
@@ -80,13 +83,15 @@ export async function getRoomView(
     .from(rooms)
     .where(eq(rooms.id, roomId));
   if (!row) return null;
-  const [participants, me] = await Promise.all([
+  const [participants, me, tasks] = await Promise.all([
     listParticipants(deps, roomId),
     checkSession(deps, roomId, sessionToken),
+    listTasks(deps, roomId),
   ]);
   return {
     room: { ...row, candidateDates: [...row.candidateDates].sort() },
     participants,
     me,
+    tasks,
   };
 }

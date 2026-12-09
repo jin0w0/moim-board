@@ -6,6 +6,7 @@ import { getMoimBoard } from "@/lib/server/board";
 import { readSessionCookie } from "@/lib/server/session";
 import { CopyLinkButton } from "./copy-link-button";
 import { EntryPanel } from "./entry-panel";
+import { TaskBoard } from "./task-board";
 
 export default function RoomPage({ params }: PageProps<"/room/[roomId]">) {
   return (
@@ -65,6 +66,12 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
           </ul>
         )}
       </section>
+      <TaskBoard
+        roomId={room.id}
+        tasks={view.tasks}
+        participants={participants}
+        me={me}
+      />
     </>
   );
 }

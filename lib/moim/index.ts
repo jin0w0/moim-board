@@ -9,10 +9,13 @@
 import type { Deps } from "./context";
 import { checkSession, enter } from "./participants";
 import { createRoom, getRoomView } from "./rooms";
+import { createTask } from "./tasks";
 
 export type { Clock, Deps } from "./context";
 export type { EntryResult, Participant } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";
+export type { CreateTaskResult, Task } from "./tasks";
+export type { TaskStatus } from "./validation";
 
 export function createMoimBoard(deps: Deps) {
   return {
@@ -24,6 +27,9 @@ export function createMoimBoard(deps: Deps) {
     /** The Participant for this session in this room, or `null` (Viewer). */
     checkSession: (roomId: string, sessionToken: string | undefined) =>
       checkSession(deps, roomId, sessionToken),
+    /** Participants only; input { content, assigneeId, dueDate? }. */
+    createTask: (roomId: string, sessionToken: string | undefined, input: unknown) =>
+      createTask(deps, roomId, sessionToken, input),
   };
 }
 
