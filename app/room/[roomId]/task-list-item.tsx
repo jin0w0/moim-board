@@ -11,7 +11,7 @@ const STATUS_CLASS: Record<Task["status"], string> = {
 /**
  * One row of the task board: content, Assignee, due date and TaskStatus.
  * Overdue (past due and not done) rows are highlighted. `children` is the
- * slot for row actions (status change / delete, ticket 09).
+ * slot for row actions (status change / delete).
  */
 export function TaskListItem({ task, children }: { task: Task; children?: ReactNode }) {
   return (

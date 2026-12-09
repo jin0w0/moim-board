@@ -5,7 +5,7 @@ import { useEffect } from "react";
 
 /**
  * Reloads the room view (router.refresh) whenever the window regains focus,
- * so other team members' changes show up. Rendered once per room page; no
+ * so other Participants' changes show up. Rendered once per room page; no
  * periodic polling. Mutations refresh themselves right after saving.
  */
 export function RoomRefresher() {

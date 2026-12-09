@@ -28,7 +28,7 @@ export const rooms = pgTable("rooms", {
 /**
  * A Participant is unique by (room, nickname). The nickname is stored trimmed
  * and compared case-sensitively. `pinHash` never leaves the application
- * module. `failedAttempts` / `lockedUntil` back the entry lockout (ticket 04).
+ * module. `failedAttempts` / `lockedUntil` back the entry lockout (ADR 0001).
  */
 export const participants = pgTable(
   "participants",

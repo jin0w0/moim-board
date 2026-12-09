@@ -3,7 +3,7 @@
  * grid, the heatmap and the best-window calculation all lay out the same
  * Slots from here.
  *
- * A Slot is one 30-minute cell: a candidate date ("YYYY-MM-DD", KST) and the
+ * A Slot is one 30-minute slot of the time range: a candidate date ("YYYY-MM-DD", KST) and the
  * minute (since midnight KST) it starts at.
  */
 import { SLOT_MINUTES } from "./validation";

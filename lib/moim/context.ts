@@ -7,6 +7,6 @@ export type Clock = () => Date;
 export type Deps = {
   db: Db;
   clock: Clock;
-  /** HMAC secret for session tokens (used from ticket 03 on). */
+  /** HMAC secret for session tokens. */
   sessionSecret: string;
 };
