@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Participant } from "@/lib/moim";
+import { useRoomRequest } from "./room-request";
 
 const FAILED = "요청을 처리하지 못했습니다. 다시 시도해 주세요.";
 
@@ -21,7 +21,7 @@ export function ParticipantList({
   participants: Participant[];
   meId: string | undefined;
 }) {
-  const router = useRouter();
+  const send = useRoomRequest();
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   async function remove(target: Participant) {
@@ -32,26 +32,13 @@ export function ParticipantList({
     if (!window.confirm(question)) return;
 
     setPendingId(target.id);
-    try {
-      const response = await fetch(`/api/rooms/${roomId}/participants/${target.id}`, {
-        method: "DELETE",
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        if (data.error === "has_tasks") {
-          window.alert(`담당 할 일 ${data.taskCount}개를 먼저 삭제하세요.`);
-        } else if (data.error === "participant_not_found") {
-          window.alert("이미 삭제된 참여자입니다.");
-        } else if (data.error === "viewer") {
-          window.alert("입장한 참여자만 참여자를 삭제할 수 있습니다.");
-        } else {
-          window.alert(FAILED);
-        }
-      }
-      router.refresh();
-    } catch {
-      window.alert(FAILED);
-    }
+    const result = await send(
+      "DELETE",
+      `/api/rooms/${roomId}/participants/${target.id}`,
+      undefined,
+      { failed: FAILED, overrides: { viewer: "입장한 참여자만 참여자를 삭제할 수 있습니다." } },
+    );
+    if (!result.ok && result.message) window.alert(result.message);
     setPendingId(null);
   }
 

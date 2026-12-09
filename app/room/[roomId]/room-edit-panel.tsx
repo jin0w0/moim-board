@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import type { Room, SlotAvailability } from "@/lib/moim";
 import { formatCandidateDate } from "@/lib/moim/format";
 import { CandidateDateAddForm } from "./candidate-date-add-form";
-import { CandidateDateRemoveButton, LAST_DATE_REASON } from "./candidate-date-remove-button";
+import { CandidateDateRemoveButton } from "./candidate-date-remove-button";
+import { LAST_DATE_MESSAGE } from "./room-request";
 import { RoomTitleForm } from "./room-title-form";
 
 /** Distinct Participants with at least one saved Slot, per date. */
@@ -34,7 +35,7 @@ export function RoomEditPanel({
 }) {
   const [open, setOpen] = useState(false);
   const counts = useMemo(() => participantCountsByDate(slotAvailability), [slotAvailability]);
-  const onlyOne = room.candidateDates.length <= 1;
+  const hasOneDate = room.candidateDates.length <= 1;
 
   return (
     <div className="flex flex-col gap-3">
@@ -71,14 +72,14 @@ export function RoomEditPanel({
                     roomId={room.id}
                     date={date}
                     participantCount={counts.get(date) ?? 0}
-                    isLast={onlyOne}
+                    isLast={hasOneDate}
                   />
                 </li>
               ))}
             </ul>
-            {onlyOne && (
+            {hasOneDate && (
               <p id="room-edit-last-date" className="text-sm text-zinc-500">
-                {LAST_DATE_REASON}
+                {LAST_DATE_MESSAGE}
               </p>
             )}
             <CandidateDateAddForm roomId={room.id} dateCount={room.candidateDates.length} />

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { TITLE_MAX, validateTitle } from "@/lib/moim/validation";
+import { useRoomRequest } from "./room-request";
 
 const FAILED = "제목을 저장하지 못했습니다. 다시 시도해 주세요.";
 
@@ -11,7 +11,7 @@ const FAILED = "제목을 저장하지 못했습니다. 다시 시도해 주세�
  * creation, saves via PATCH /api/rooms/:roomId, then reloads the room view.
  */
 export function RoomTitleForm({ roomId, title }: { roomId: string; title: string }) {
-  const router = useRouter();
+  const send = useRoomRequest();
   const [value, setValue] = useState(title);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -25,24 +25,14 @@ export function RoomTitleForm({ roomId, title }: { roomId: string; title: string
     }
     setPending(true);
     setError(null);
-    try {
-      const response = await fetch(`/api/rooms/${roomId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: validated.value }),
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        if (data.error === "invalid") setError(data.errors?.title ?? FAILED);
-        else if (data.error === "viewer") setError("입장한 참여자만 방을 수정할 수 있습니다.");
-        else setError(FAILED);
-      } else {
-        setValue(validated.value);
-      }
-      router.refresh();
-    } catch {
-      setError(FAILED);
-    }
+    const result = await send(
+      "PATCH",
+      `/api/rooms/${roomId}`,
+      { title: validated.value },
+      { failed: FAILED },
+    );
+    if (result.ok) setValue(validated.value);
+    else setError(result.message);
     setPending(false);
   }
 
