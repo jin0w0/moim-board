@@ -1,7 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import type { Participant, Task } from "@/lib/moim";
 import { TaskForm } from "./task-form";
 import { TaskListItem } from "./task-list-item";
@@ -9,7 +7,6 @@ import { TaskListItem } from "./task-list-item";
 /**
  * The task board at the bottom of the room page. Everyone (Participants and
  * Viewers) sees the Task list; only a Participant sees the create form.
- * The room view is reloaded when the window regains focus.
  */
 export function TaskBoard({
   roomId,
@@ -22,13 +19,6 @@ export function TaskBoard({
   participants: Participant[];
   me: Participant | null;
 }) {
-  const router = useRouter();
-  useEffect(() => {
-    const onFocus = () => router.refresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [router]);
-
   return (
     <section className="flex flex-col gap-4 border-t border-zinc-200 pt-6 dark:border-zinc-800">
       <h2 className="text-lg font-semibold">역할 분담 · 할 일 {tasks.length}개</h2>
