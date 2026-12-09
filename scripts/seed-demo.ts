@@ -2,31 +2,14 @@
  * Creates a new filled demo room in DATABASE_URL through the MoimBoard's
  * public functions, with the real clock. Run: `npm run seed:demo` (reads
  * .env.local). Demo PINs are random and only printed.
- *
- * Builds the board like `lib/server/board.ts`, which cannot be imported
- * outside Next.js because of `server-only`.
  */
-import { Pool } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-serverless";
-import * as schema from "@/lib/db/schema";
 import { seedDemoRoom } from "@/lib/demo/seed";
-import { createMoimBoard } from "@/lib/moim";
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing environment variable ${name}`);
-  return value;
-}
+import { createProductionBoardFromEnv } from "@/lib/server/production-board";
 
 async function main() {
-  const pool = new Pool({ connectionString: requireEnv("DATABASE_URL") });
+  const { board, clock, close } = createProductionBoardFromEnv();
   try {
-    const board = createMoimBoard({
-      db: drizzle({ client: pool, schema }),
-      clock: () => new Date(),
-      sessionSecret: requireEnv("SESSION_SECRET"),
-    });
-    const seeded = await seedDemoRoom(board, () => new Date());
+    const seeded = await seedDemoRoom(board, clock);
 
     console.log("Demo participants (nickname / PIN):");
     for (const { nickname, pin } of seeded.participants) {
@@ -34,7 +17,7 @@ async function main() {
     }
     console.log(`Demo room: ${seeded.path}`);
   } finally {
-    await pool.end();
+    await close();
   }
 }
 
