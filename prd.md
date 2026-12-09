@@ -108,7 +108,7 @@
 | **프런트엔드** | 사용자 화면 렌더링, 시간표 그리드 및 할 일 보드 인터랙션 | React / Next.js (App Router), Tailwind CSS |
 | **서버 (API)** | 요청 유효성 검증, PIN 해시 처리, 최적 시간 집계, DB 입출력 중계 | Next.js Route Handlers (REST API) |
 | **데이터베이스** | 모임 방, 참여자별 가능 시간, 할 일 목록 영속 저장 및 조회 | **NeonDB** (Serverless PostgreSQL) + **Drizzle ORM** (`@neondatabase/serverless` 드라이버) |
-| **테스트** | 최적 시간 Top 3 계산 및 입장 규칙의 단위 테스트 (테스트 먼저 작성) | **Vitest** |
+| **테스트** | 애플리케이션 모듈(유스케이스) 경계에서 입장 규칙, 최적 시간 Top 3, 권한 검증을 테스트 (테스트 먼저 작성) | **Vitest** + **PGlite** (메모리 Postgres) |
 | **외부 배포** | 외부 접속 가능한 HTTPS URL 제공 및 환경변수 관리 | **Vercel** |
 
 ---
