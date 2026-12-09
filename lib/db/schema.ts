@@ -1,12 +1,15 @@
 import {
   date,
+  index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { TASK_STATUSES } from "../moim/validation";
 
 /**
  * Drizzle schema: the single source for migrations (`npm run db:generate`).
@@ -41,4 +44,44 @@ export const participants = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
   },
   (t) => [unique("participants_room_nickname_unique").on(t.roomId, t.nickname)],
+);
+
+/**
+ * A Participant's Availability: one row per Slot they marked, keyed by
+ * (participant, date, start minute). Saving replaces all of a Participant's rows.
+ */
+export const availabilities = pgTable(
+  "availabilities",
+  {
+    participantId: uuid("participant_id")
+      .notNull()
+      .references(() => participants.id),
+    date: date("date", { mode: "string" }).notNull(),
+    startMinute: integer("start_minute").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.participantId, t.date, t.startMinute] })],
+);
+
+/**
+ * A Task belongs to a room and has exactly one Assignee, a Participant of the
+ * same room (checked by the application module). `dueDate` is an optional KST
+ * date.
+ */
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey(),
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id),
+    content: text("content").notNull(),
+    assigneeId: uuid("assignee_id")
+      .notNull()
+      .references(() => participants.id),
+    dueDate: date("due_date", { mode: "string" }),
+    status: text("status", { enum: TASK_STATUSES }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull(),
+  },
+  (t) => [index("tasks_room_created_idx").on(t.roomId, t.createdAt)],
 );

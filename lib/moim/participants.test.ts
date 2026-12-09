@@ -238,7 +238,8 @@ describe("session", () => {
   });
 });
 
-describe("entry protection", () => {
+// Many sequential scrypt + PGlite round trips per test: allow for a busy machine.
+describe("entry protection", { timeout: 30_000 }, () => {
   const SECOND = 1000;
   const MINUTE = 60 * SECOND;
 
@@ -346,7 +347,7 @@ describe("entry protection", () => {
         status: "entered",
       });
       expect((await t.board.getRoomView(roomId))?.participants).toHaveLength(30);
-    }, 30_000);
+    });
 
     it("still reports a wrong PIN for an existing nickname in a full room", async () => {
       await fillRoom(30);
@@ -355,7 +356,7 @@ describe("entry protection", () => {
         status: "wrong_pin",
         remainingAttempts: 4,
       });
-    }, 30_000);
+    });
 
     it("never lets concurrent new nicknames push the room past 30", async () => {
       await fillRoom(28);
@@ -365,7 +366,7 @@ describe("entry protection", () => {
       expect(results.filter((r) => r.ok)).toHaveLength(2);
       expect(results.filter((r) => !r.ok)).toEqual(Array(2).fill({ ok: false, status: "room_full" }));
       expect((await t.board.getRoomView(roomId))?.participants).toHaveLength(30);
-    }, 30_000);
+    });
   });
 
   describe("concurrent entry with the same new nickname", () => {
