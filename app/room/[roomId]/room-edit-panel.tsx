@@ -1,18 +1,40 @@
 "use client";
 
-import { useState } from "react";
-import type { Room } from "@/lib/moim";
+import { useMemo, useState } from "react";
+import type { Room, SlotAvailability } from "@/lib/moim";
 import { formatCandidateDate } from "@/lib/moim/format";
 import { CandidateDateAddForm } from "./candidate-date-add-form";
+import { CandidateDateRemoveButton, LAST_DATE_REASON } from "./candidate-date-remove-button";
 import { RoomTitleForm } from "./room-title-form";
+
+/** Distinct Participants with at least one saved Slot, per date. */
+function participantCountsByDate(slotAvailability: SlotAvailability[]): Map<string, number> {
+  const ids = new Map<string, Set<string>>();
+  for (const slot of slotAvailability) {
+    const set = ids.get(slot.date) ?? new Set<string>();
+    for (const id of slot.participantIds) set.add(id);
+    ids.set(slot.date, set);
+  }
+  return new Map([...ids].map(([date, set]) => [date, set.size]));
+}
 
 /**
  * The room info `편집` button and the panel it opens. Rendered by the room
  * page for Participants only (Viewers never see it, ADR 0002). Each section
  * saves on its own and reloads the room view; the time range is not editable.
+ * `slotAvailability` (from the room view) gives the per-date counts for the
+ * Candidate Date removal confirm.
  */
-export function RoomEditPanel({ room }: { room: Room }) {
+export function RoomEditPanel({
+  room,
+  slotAvailability,
+}: {
+  room: Room;
+  slotAvailability: SlotAvailability[];
+}) {
   const [open, setOpen] = useState(false);
+  const counts = useMemo(() => participantCountsByDate(slotAvailability), [slotAvailability]);
+  const onlyOne = room.candidateDates.length <= 1;
 
   return (
     <div className="flex flex-col gap-3">
@@ -38,17 +60,27 @@ export function RoomEditPanel({ room }: { room: Room }) {
             <h3 id="room-edit-dates" className="text-sm font-medium">
               후보 날짜
             </h3>
-            {/* Per-date `×` remove controls go on the chips (room-editing 03). */}
             <ul className="flex flex-wrap gap-2">
               {room.candidateDates.map((date) => (
                 <li
                   key={date}
-                  className="rounded-full bg-zinc-100 px-3 py-1 text-sm dark:bg-zinc-800"
+                  className="flex items-center gap-1 rounded-full bg-zinc-100 py-1 pr-1 pl-3 text-sm dark:bg-zinc-800"
                 >
                   {formatCandidateDate(date)}
+                  <CandidateDateRemoveButton
+                    roomId={room.id}
+                    date={date}
+                    participantCount={counts.get(date) ?? 0}
+                    isLast={onlyOne}
+                  />
                 </li>
               ))}
             </ul>
+            {onlyOne && (
+              <p id="room-edit-last-date" className="text-sm text-zinc-500">
+                {LAST_DATE_REASON}
+              </p>
+            )}
             <CandidateDateAddForm roomId={room.id} dateCount={room.candidateDates.length} />
           </section>
         </div>

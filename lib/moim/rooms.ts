@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { customAlphabet } from "nanoid";
 import { rooms } from "@/lib/db/schema";
-import { listAvailability, listRoomAvailability } from "./availability";
+import {
+  deleteRoomAvailabilityOnDate,
+  listAvailability,
+  listRoomAvailability,
+} from "./availability";
 import { bestWindows, type BestWindow } from "./best-windows";
-import type { Deps } from "./context";
-
-/** The transaction handle `deps.db.transaction` passes to its callback. */
-type Tx = Parameters<Parameters<Deps["db"]["transaction"]>[0]>[0];
+import type { Deps, Tx } from "./context";
 import { checkSession, listParticipants, type Participant } from "./participants";
 import { aggregateSlotAvailability, type SlotAvailability } from "./slot-availability";
 import type { Slot } from "./slots";
@@ -14,6 +15,7 @@ import { listTasks, type Task } from "./tasks";
 import {
   CANDIDATE_DATES_MAX,
   validateCandidateDate,
+  validateCandidateDateToRemove,
   validateCreateRoom,
   validateTitle,
   type CreateRoomField,
@@ -188,6 +190,49 @@ export async function addCandidateDate(
     return {
       ok: true as const,
       candidateDates: await setCandidateDates(tx, roomId, [...current, value]),
+    };
+  });
+  return result ?? { ok: false, status: "room_not_found" };
+}
+
+export type RemoveCandidateDateResult =
+  | { ok: true; candidateDates: string[] }
+  | { ok: false; status: "room_not_found" }
+  /** The caller is a Viewer: only Participants can edit the room. */
+  | { ok: false; status: "viewer" }
+  | { ok: false; status: "invalid"; errors: FieldErrors<"date"> }
+  /** The date is the room's only Candidate Date; a room keeps at least one. */
+  | { ok: false; status: "last_date" };
+
+/**
+ * Remove one Candidate Date from the room as the session's Participant,
+ * together with every Participant's Slots on that date, in one transaction
+ * under the room row lock. Past dates may be removed; a date the room does
+ * not have changes nothing and succeeds. Checks run room → session → input.
+ */
+export async function removeCandidateDate(
+  deps: Deps,
+  roomId: string,
+  sessionToken: string | undefined,
+  date: unknown,
+): Promise<RemoveCandidateDateResult> {
+  if (!(await findRoom(deps, roomId))) return { ok: false, status: "room_not_found" };
+  if (!(await checkSession(deps, roomId, sessionToken))) return { ok: false, status: "viewer" };
+  const validated = validateCandidateDateToRemove(date);
+  if (!validated.ok) return { ok: false, status: "invalid", errors: validated.errors };
+  const value = validated.value;
+
+  const result = await withLockedRoom(deps, roomId, async (tx, current) => {
+    if (!current.includes(value)) return { ok: true as const, candidateDates: current };
+    if (current.length <= 1) return { ok: false as const, status: "last_date" as const };
+    await deleteRoomAvailabilityOnDate(tx, roomId, value);
+    return {
+      ok: true as const,
+      candidateDates: await setCandidateDates(
+        tx,
+        roomId,
+        current.filter((d) => d !== value),
+      ),
     };
   });
   return result ?? { ok: false, status: "room_not_found" };

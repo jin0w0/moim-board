@@ -16,6 +16,7 @@ const FAILURE_HTTP_STATUS = {
   room_full: 409,
   has_tasks: 409,
   too_many_dates: 409,
+  last_date: 409,
   locked: 429,
 } as const;
 

@@ -1,6 +1,6 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { availabilities, participants } from "@/lib/db/schema";
-import type { Deps } from "./context";
+import type { Deps, Tx } from "./context";
 import { checkSession } from "./participants";
 import { findRoom } from "./rooms";
 import type { ParticipantSlot } from "./slot-availability";
@@ -48,6 +48,26 @@ export async function listAvailability(deps: Deps, participantId: string): Promi
     .from(availabilities)
     .where(eq(availabilities.participantId, participantId))
     .orderBy(asc(availabilities.date), asc(availabilities.startMinute));
+}
+
+/** Deletes every room Participant's Slots on `date`, inside the caller's transaction. */
+export async function deleteRoomAvailabilityOnDate(
+  tx: Tx,
+  roomId: string,
+  date: string,
+): Promise<void> {
+  const roomParticipantIds = tx
+    .select({ id: participants.id })
+    .from(participants)
+    .where(eq(participants.roomId, roomId));
+  await tx
+    .delete(availabilities)
+    .where(
+      and(
+        eq(availabilities.date, date),
+        inArray(availabilities.participantId, roomParticipantIds),
+      ),
+    );
 }
 
 /** Every saved Slot of every Participant in the room. */

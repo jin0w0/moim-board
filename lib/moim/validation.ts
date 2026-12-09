@@ -69,6 +69,15 @@ export function validateCandidateDate(
 }
 
 /**
+ * Validates one untrusted Candidate Date to remove from a room: a real
+ * "YYYY-MM-DD" date. Past dates are fine (they can be removed).
+ */
+export function validateCandidateDateToRemove(input: unknown): Validated<string, "date"> {
+  if (!isCalendarDate(input)) return { ok: false, errors: { date: "올바르지 않은 날짜입니다." } };
+  return { ok: true, value: input };
+}
+
+/**
  * Validates untrusted "create room" input. The title is trimmed; candidate
  * dates come back sorted ascending.
  */

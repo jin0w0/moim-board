@@ -10,3 +10,6 @@ export type Deps = {
   /** HMAC secret for session tokens. */
   sessionSecret: string;
 };
+
+/** The transaction handle `deps.db.transaction` passes to its callback. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];

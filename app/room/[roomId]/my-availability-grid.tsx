@@ -8,6 +8,14 @@ import { useReportUnsavedChanges } from "./unsaved-changes";
 
 type DragMode = "paint" | "erase";
 
+const DATES_CHANGED = "방의 후보 날짜가 바뀌었습니다. 다시 확인해 주세요";
+
+/** The Slot keys of `keys` whose date is one of `dates`. */
+function keepDates(keys: Set<string>, dates: string[]): Set<string> {
+  const kept = [...keys].filter((key) => dates.includes(key.split("@")[0]));
+  return kept.length === keys.size ? keys : new Set(kept);
+}
+
 /**
  * "내 가능 시간" grid for a Participant: columns are candidate dates, rows are
  * 30-minute Slots. Mouse: drag paints (starting on an empty Slot) or erases
@@ -16,7 +24,8 @@ type DragMode = "paint" | "erase";
  * shown and leaving the page warns.
  *
  * Mount with `key={participantId}` so a different Participant starts fresh;
- * later prop updates (router.refresh) don't overwrite local edits.
+ * later prop updates (router.refresh) don't overwrite local edits, except
+ * that Slots on a date no longer in the room are dropped.
  */
 export function MyAvailabilityGrid({
   roomId,
@@ -34,6 +43,18 @@ export function MyAvailabilityGrid({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const lastPointerType = useRef<string | null>(null);
+
+  // A refreshed room view without some date (removed by someone else, which
+  // also deleted its saved Slots): drop only that date's Slots, saved and
+  // unsaved; edits on the other dates stay. Adjusted during render so the
+  // grid never shows a stale date.
+  const datesKey = range.candidateDates.join(",");
+  const [prevDatesKey, setPrevDatesKey] = useState(datesKey);
+  if (datesKey !== prevDatesKey) {
+    setPrevDatesKey(datesKey);
+    setSaved((prev) => keepDates(prev, range.candidateDates));
+    setSelected((prev) => keepDates(prev, range.candidateDates));
+  }
 
   const dirty = selected.size !== saved.size || [...selected].some((k) => !saved.has(k));
   const dates = range.candidateDates;
@@ -109,6 +130,11 @@ export function MyAvailabilityGrid({
       const data = response.ok ? null : await response.json().catch(() => ({}));
       if (response.ok) {
         setSaved(snapshot);
+        router.refresh();
+      } else if (data?.error === "invalid") {
+        // Only out-of-room Slots make a grid save invalid: a date was removed
+        // since the last refresh. Reloading drops that date's Slots (above).
+        setMessage(DATES_CHANGED);
         router.refresh();
       } else if (data?.error === "viewer") {
         setMessage("입장한 참여자만 저장할 수 있습니다. 다시 입장해 주세요.");

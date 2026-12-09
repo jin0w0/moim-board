@@ -9,7 +9,13 @@
 import { saveAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, enter, removeParticipant } from "./participants";
-import { addCandidateDate, createRoom, getRoomView, renameRoom } from "./rooms";
+import {
+  addCandidateDate,
+  createRoom,
+  getRoomView,
+  removeCandidateDate,
+  renameRoom,
+} from "./rooms";
 import { createTask, deleteTask, setTaskStatus } from "./tasks";
 
 export type { SaveAvailabilityResult } from "./availability";
@@ -19,7 +25,11 @@ export type { EntryResult, Participant, RemoveParticipantResult } from "./partic
 export type {
   AddCandidateDateResult,
   CreateRoomResult,
-  RenameRoomResult, Room, RoomView } from "./rooms";
+  RemoveCandidateDateResult,
+  RenameRoomResult,
+  Room,
+  RoomView,
+} from "./rooms";
 export type { SlotAvailability } from "./slot-availability";
 export type { Slot } from "./slots";
 export type { CreateTaskResult, DeleteTaskResult, SetTaskStatusResult, Task } from "./tasks";
@@ -40,6 +50,13 @@ export function createMoimBoard(deps: Deps) {
      */
     addCandidateDate: (roomId: string, sessionToken: string | undefined, date: unknown) =>
       addCandidateDate(deps, roomId, sessionToken, date),
+    /**
+     * Participants only; removes one "YYYY-MM-DD" date (past ones too) and
+     * every Participant's Slots on it. A missing date succeeds unchanged;
+     * the room's only date is refused (`last_date`).
+     */
+    removeCandidateDate: (roomId: string, sessionToken: string | undefined, date: unknown) =>
+      removeCandidateDate(deps, roomId, sessionToken, date),
     enter: (roomId: string, input: unknown) => enter(deps, roomId, input),
     /** The Participant for this session in this room, or `null` (Viewer). */
     checkSession: (roomId: string, sessionToken: string | undefined) =>
