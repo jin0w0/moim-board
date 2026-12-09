@@ -1,0 +1,49 @@
+import { asc, eq } from "drizzle-orm";
+import { availabilities } from "@/lib/db/schema";
+import type { Deps } from "./context";
+import { checkSession } from "./participants";
+import { findRoom } from "./rooms";
+import { parseRoomSlots, type Slot } from "./slots";
+
+export type SaveAvailabilityResult =
+  | { ok: true }
+  /** No Participant session for this room (also: no such room). */
+  | { ok: false; status: "viewer" }
+  /** Not a list of Slots, or some Slot is outside the room's dates and time range. */
+  | { ok: false; status: "invalid" };
+
+/**
+ * Save availability: replaces all of the session Participant's Slots with
+ * `input`, atomically. All-or-nothing: one out-of-room Slot rejects the save.
+ */
+export async function saveAvailability(
+  deps: Deps,
+  roomId: string,
+  sessionToken: string | undefined,
+  input: unknown,
+): Promise<SaveAvailabilityResult> {
+  const me = await checkSession(deps, roomId, sessionToken);
+  if (!me) return { ok: false, status: "viewer" };
+  // A session for this room implies the room exists.
+  const room = await findRoom(deps, roomId);
+  const slots = room && parseRoomSlots(room, input);
+  if (!slots) return { ok: false, status: "invalid" };
+  await deps.db.transaction(async (tx) => {
+    await tx.delete(availabilities).where(eq(availabilities.participantId, me.id));
+    if (slots.length > 0) {
+      await tx
+        .insert(availabilities)
+        .values(slots.map((s) => ({ participantId: me.id, ...s })));
+    }
+  });
+  return { ok: true };
+}
+
+/** A Participant's saved Slots, by date then start minute. */
+export async function listAvailability(deps: Deps, participantId: string): Promise<Slot[]> {
+  return deps.db
+    .select({ date: availabilities.date, startMinute: availabilities.startMinute })
+    .from(availabilities)
+    .where(eq(availabilities.participantId, participantId))
+    .orderBy(asc(availabilities.date), asc(availabilities.startMinute));
+}
