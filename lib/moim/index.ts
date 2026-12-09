@@ -10,7 +10,7 @@ import { saveAvailability } from "./availability";
 import type { Deps } from "./context";
 import { checkSession, enter } from "./participants";
 import { createRoom, getRoomView } from "./rooms";
-import { createTask } from "./tasks";
+import { createTask, deleteTask, setTaskStatus } from "./tasks";
 
 export type { SaveAvailabilityResult } from "./availability";
 export type { BestWindow } from "./best-windows";
@@ -19,7 +19,7 @@ export type { EntryResult, Participant } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";
 export type { SlotAvailability } from "./slot-availability";
 export type { Slot } from "./slots";
-export type { CreateTaskResult, Task } from "./tasks";
+export type { CreateTaskResult, DeleteTaskResult, SetTaskStatusResult, Task } from "./tasks";
 export type { TaskStatus } from "./validation";
 
 export function createMoimBoard(deps: Deps) {
@@ -41,6 +41,16 @@ export function createMoimBoard(deps: Deps) {
     /** Participants only; input { content, assigneeId, dueDate? }. */
     createTask: (roomId: string, sessionToken: string | undefined, input: unknown) =>
       createTask(deps, roomId, sessionToken, input),
+    /** Participants only; writes the target status as-is (last write wins). */
+    setTaskStatus: (
+      roomId: string,
+      sessionToken: string | undefined,
+      taskId: string,
+      status: unknown,
+    ) => setTaskStatus(deps, roomId, sessionToken, taskId, status),
+    /** Participants only; any Task of the room. */
+    deleteTask: (roomId: string, sessionToken: string | undefined, taskId: string) =>
+      deleteTask(deps, roomId, sessionToken, taskId),
   };
 }
 
