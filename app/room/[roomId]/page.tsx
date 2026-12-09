@@ -10,6 +10,7 @@ import { CopyLinkButton } from "./copy-link-button";
 import { EntryPanel } from "./entry-panel";
 import { Heatmap } from "./heatmap";
 import { MyAvailabilityGrid } from "./my-availability-grid";
+import { ParticipantList } from "./participant-list";
 import { RoomEditPanel } from "./room-edit-panel";
 import { RoomRefresher } from "./room-refresher";
 import { UnsavedChangesProvider } from "./unsaved-changes";
@@ -77,27 +78,7 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
           <BestWindowsPanel windows={view.bestWindows} participantCount={participants.length} />
         }
       />
-      <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">참여자 {participants.length}명</h2>
-        {participants.length === 0 ? (
-          <p className="text-sm text-zinc-500">아직 입장한 참여자가 없습니다.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {participants.map((p) => (
-              <li
-                key={p.id}
-                className={`rounded-full px-3 py-1 text-sm break-all ${
-                  p.id === me?.id
-                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                    : "bg-zinc-100 dark:bg-zinc-800"
-                }`}
-              >
-                {p.nickname}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <ParticipantList roomId={room.id} participants={participants} meId={me?.id} />
       <TaskBoard
         roomId={room.id}
         tasks={view.tasks}

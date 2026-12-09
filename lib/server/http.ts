@@ -12,7 +12,9 @@ const FAILURE_HTTP_STATUS = {
   viewer: 403,
   room_not_found: 404,
   task_not_found: 404,
+  participant_not_found: 404,
   room_full: 409,
+  has_tasks: 409,
   locked: 429,
 } as const;
 

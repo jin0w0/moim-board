@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
-import { participants, rooms } from "@/lib/db/schema";
+import { availabilities, participants, rooms, tasks } from "@/lib/db/schema";
 import type { Deps } from "./context";
 import { hashPin, readSessionToken, signSessionToken, verifyPin } from "./credentials";
 import { LOCK_MINUTES, MAX_FAILED_ATTEMPTS, MAX_PARTICIPANTS } from "./entry-policy";
@@ -204,4 +204,69 @@ export async function listParticipants(deps: Deps, roomId: string): Promise<Part
     .from(participants)
     .where(eq(participants.roomId, roomId))
     .orderBy(asc(participants.createdAt), asc(participants.id));
+}
+
+export type RemoveParticipantResult =
+  /** `removedSelf`: the caller removed themself and is now a Viewer. */
+  | { ok: true; removedSelf: boolean }
+  /** The target is not a Participant of this room (e.g. already removed). */
+  | { ok: false; status: "participant_not_found" }
+  /** The target is still the Assignee of `taskCount` Tasks; nothing changed. */
+  | { ok: false; status: "has_tasks"; taskCount: number }
+  | { ok: false; status: "room_not_found" | "viewer" };
+
+/**
+ * Participant Removal (ADR 0002): any Participant removes any Participant of
+ * the room, themself included, as if they had never entered. Their
+ * Availability goes with them and their nickname becomes free again. Refused
+ * while they are the Assignee of any Task: the check and the deletes share a
+ * transaction, and a Task assigned in between trips the tasks → participants
+ * foreign key, which is reported as `has_tasks` too.
+ */
+export async function removeParticipant(
+  deps: Deps,
+  roomId: string,
+  sessionToken: string | undefined,
+  participantId: string,
+): Promise<RemoveParticipantResult> {
+  if (!(await findRoom(deps, roomId))) return { ok: false, status: "room_not_found" };
+  const me = await checkSession(deps, roomId, sessionToken);
+  if (!me) return { ok: false, status: "viewer" };
+  if (!isUuid(participantId)) return { ok: false, status: "participant_not_found" };
+
+  try {
+    return await deps.db.transaction(async (tx): Promise<RemoveParticipantResult> => {
+      const [target] = await tx
+        .select({ id: participants.id })
+        .from(participants)
+        .where(and(eq(participants.id, participantId), eq(participants.roomId, roomId)))
+        .for("update");
+      if (!target) return { ok: false, status: "participant_not_found" };
+      const taskCount = await countAssignedTasks(tx, participantId);
+      if (taskCount > 0) return { ok: false, status: "has_tasks", taskCount };
+
+      await tx.delete(availabilities).where(eq(availabilities.participantId, participantId));
+      await tx.delete(participants).where(eq(participants.id, participantId));
+      return { ok: true, removedSelf: participantId === me.id };
+    });
+  } catch (err) {
+    if (!isForeignKeyViolation(err)) throw err;
+    const taskCount = await countAssignedTasks(deps.db, participantId);
+    return { ok: false, status: "has_tasks", taskCount };
+  }
+}
+
+async function countAssignedTasks(db: Pick<Deps["db"], "select">, participantId: string) {
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(tasks)
+    .where(eq(tasks.assigneeId, participantId));
+  return count;
+}
+
+/** Postgres foreign_key_violation; Drizzle puts the driver error on `cause`. */
+function isForeignKeyViolation(err: unknown): boolean {
+  const field = (e: unknown, name: "code" | "cause") =>
+    typeof e === "object" && e !== null ? (e as Record<string, unknown>)[name] : undefined;
+  return field(err, "code") === "23503" || field(field(err, "cause"), "code") === "23503";
 }
