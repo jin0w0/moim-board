@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { customAlphabet } from "nanoid";
 import { rooms } from "@/lib/db/schema";
 import { listAvailability, listRoomAvailability } from "./availability";
+import { bestWindows, type BestWindow } from "./best-windows";
 import type { Deps } from "./context";
 import { checkSession, listParticipants, type Participant } from "./participants";
 import { aggregateSlotAvailability, type SlotAvailability } from "./slot-availability";
@@ -47,6 +48,11 @@ export type RoomView = {
    * Participants available then, in entry order. Same for Viewers.
    */
   slotAvailability: SlotAvailability[];
+  /**
+   * Top 3 Best Windows across all Participants (empty when nobody has saved
+   * any Slot). The total for "N/전체 명" is `participants.length`.
+   */
+  bestWindows: BestWindow[];
 };
 
 export async function createRoom(
@@ -118,5 +124,6 @@ export async function getRoomView(
       participants.map((p) => p.id),
       roomAvailability,
     ),
+    bestWindows: bestWindows(room, roomAvailability),
   };
 }

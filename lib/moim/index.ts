@@ -13,6 +13,7 @@ import { createRoom, getRoomView } from "./rooms";
 import { createTask } from "./tasks";
 
 export type { SaveAvailabilityResult } from "./availability";
+export type { BestWindow } from "./best-windows";
 export type { Clock, Deps } from "./context";
 export type { EntryResult, Participant } from "./participants";
 export type { CreateRoomResult, Room, RoomView } from "./rooms";

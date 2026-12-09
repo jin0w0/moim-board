@@ -5,6 +5,7 @@ import { formatCandidateDate, formatMinute } from "@/lib/moim/format";
 import { getMoimBoard } from "@/lib/server/board";
 import { readSessionCookie } from "@/lib/server/session";
 import { AvailabilityLayout } from "./availability-layout";
+import { BestWindowsPanel } from "./best-windows-panel";
 import { CopyLinkButton } from "./copy-link-button";
 import { EntryPanel } from "./entry-panel";
 import { Heatmap } from "./heatmap";
@@ -69,6 +70,9 @@ async function Room({ params }: Pick<PageProps<"/room/[roomId]">, "params">) {
             slotAvailability={view.slotAvailability}
             meId={me?.id}
           />
+        }
+        bestWindows={
+          <BestWindowsPanel windows={view.bestWindows} participantCount={participants.length} />
         }
       />
       <section className="flex flex-col gap-2">
